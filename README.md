@@ -1,15 +1,30 @@
 # طلباتك
 
-تطبيق توصيل طلبات بـFlutter وFirebase. تطبيق واحد لأربع أدوار: عميل، تاجر، سائق، وأدمن.
+تطبيق توصيل طلبات بـ Flutter وFirebase. **تطبيق واحد لأربع أدوار:** عميل، متجر، سائق، وأدمن. كل واحد بعد تسجيل الدخول يفتح على صفحاته هو.
 
-**الحالة: تحت التطوير، وغير جاهز للنشر.** التفاصيل في [docs/STATUS.md](docs/STATUS.md)، والخطوات في [docs/ROADMAP.md](docs/ROADMAP.md).
+**الحالة:** النسخة المحلية شغالة بالكامل. النشر على المتاجر لسه محتاج خطوات من صاحب المشروع. التفاصيل في [docs/STATUS.md](docs/STATUS.md).
+
+## تشغيل سريع
+
+المطلوب على الكمبيوتر: [Node.js 22](https://nodejs.org) و[Java 21](https://adoptium.net).
+
+على Windows افتح الملف `start-local.bat` بدبل كليك. على Mac أو Linux:
 
 ```bash
-flutter pub get
+./start-local.sh
 ```
 
-```bash
-flutter test test/unit test/integration test/widget_test.dart
-```
+هتظهر رسالة `The local server is ready` ومعاها عنوان الكمبيوتر. ثبّت الـAPK على الموبايل، وخليه على نفس الواي فاي، وافتح التطبيق واضغط «بحث تلقائي».
 
-طريقة التشغيل وتحذيراتها في [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)، وفهرس التوثيق في [docs/README.md](docs/README.md).
+كلمة مرور كل الحسابات التجريبية: `Test@1234`
+
+| الدور | البريد |
+|---|---|
+| عميل | `customer@talabatak.test`، `customer2@talabatak.test` |
+| سائق | `driver@talabatak.test`، `driver2@talabatak.test` |
+| متجر | `store1@talabatak.test` لحد `store4@talabatak.test` |
+| أدمن | `admin@talabatak.test` |
+
+## التوثيق
+
+الفهرس الكامل في [docs/README.md](docs/README.md).

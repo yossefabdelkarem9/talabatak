@@ -2,12 +2,14 @@
 
 | الملف | بيجاوب على إيه |
 |---|---|
-| [STATUS.md](STATUS.md) | المشروع واقف فين؟ إيه شغال وإيه لأ، ونتايج الفحص الفعلية |
-| [BUGS.md](BUGS.md) | كل خطأ معروف: مكانه، تأثيره، وطريقة إصلاحه |
+| [STATUS.md](STATUS.md) | إيه الشغال، اتجرب إزاي، وإيه اللي ماتجربش |
+| [USER_GUIDE.md](USER_GUIDE.md) | كل دور بيعمل إيه في التطبيق، خطوة بخطوة |
 | [ROADMAP.md](ROADMAP.md) | الخطوات بالترتيب لحد النشر على Google Play وApp Store |
-| [ARCHITECTURE.md](ARCHITECTURE.md) | الكود متقسم إزاي، والدخول والأدوار والتوجيه |
-| [DATA_MODEL.md](DATA_MODEL.md) | مجموعات Firestore وحقولها، دورة الطلب، الفهارس، ومتطلبات قواعد الأمان |
-| [DEVELOPMENT.md](DEVELOPMENT.md) | التشغيل والبناء والاختبار |
-| [repro_tests/](repro_tests/) | اختبارات بتعيد إنتاج الأخطاء المؤكدة |
+| [DEVELOPMENT.md](DEVELOPMENT.md) | التشغيل والبناء والاختبار وحل المشاكل |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | الكود متقسم إزاي، وليه |
+| [DATA_MODEL.md](DATA_MODEL.md) | البيانات، دورة الطلب، الحسابات المالية، والصلاحيات |
+| [SERVER.md](SERVER.md) | كل دالة على السيرفر: مين يستخدمها وشروطها |
+| [ERRORS.md](ERRORS.md) | كل خطأ متوقع: الرسالة، السبب، والحل |
+| [BUGS.md](BUGS.md) | أخطاء النسخة القديمة واتحلت إزاي، والقيود المعروفة حاليًا |
 
-ابدأ بـ STATUS ثم ROADMAP. لما خطأ يتصلّح، علّم عليه في BUGS وانقل اختباره إلى `test/`.
+لو أول مرة تفتح المشروع: STATUS، بعدين DEVELOPMENT. لو هتعدّل في الكود: ARCHITECTURE، بعدين DATA_MODEL.

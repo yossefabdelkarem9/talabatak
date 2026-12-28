@@ -1,69 +1,120 @@
 # نموذج البيانات
 
-## المجموعات الحالية
+كل الأسعار بالجنيه برقمين عشريين. كل التواريخ من وقت السيرفر.
 
-| المسار | المحتوى | مين بيكتب دلوقتي |
+## Firestore
+
+| المسار | المحتوى | القراءة | الكتابة |
+|---|---|---|---|
+| `users/{uid}` | الاسم، الموبايل، البريد، الصورة، `role`، `isBlocked`، `favorites`، `fcmToken` | صاحبه والأدمن | صاحبه لبياناته بس. الدور والإيقاف: السيرفر |
+| `users/{uid}/addresses/{id}` | العنوان والإحداثيات والتعليمات | صاحبه | صاحبه |
+| `categories/{id}` | `name, icon, sortOrder, isActive` | أي مستخدم داخل | الأدمن |
+| `merchants/{uid}` | بيانات المتجر، `sections`، `isOpen`، `hours`، `minimumOrder`، `rating`، `isApproved` | أي مستخدم لو معتمد | صاحبه للبيانات. التقييم والاعتماد والأقسام العامة: السيرفر |
+| `merchants/{uid}/products/{id}` | `name, price, discountPrice, section, imageUrl, isAvailable, sortOrder, options` | أي مستخدم داخل | صاحب المتجر |
+| `merchants/{uid}/reviews/{orderId}` | `stars, comment, customerName, code` | صاحب المتجر والأدمن | السيرفر |
+| `drivers/{uid}` | `isOnline, isActive, activeOrderId, rating` | السائق والأدمن | السائق لـ`isOnline` بس |
+| `orders/{id}` | الطلب كامل بكل المتاجر | العميل، السائق بتاعه، الأدمن، وأي سائق لو الطلب معروض | السيرفر |
+| `orders/{id}/private/contact` | موبايل العميل وعنوانه بالتفصيل | العميل، الأدمن، والسائق بتاعه **طول ما الطلب جاري** | السيرفر |
+| `sub_orders/{orderId}_{merchantId}` | جزء المتجر الواحد | المتجر والأدمن | السيرفر |
+| `accounts/{uid}` | `earned, collected, paidIn, paidOut, balance, orders` | صاحبه والأدمن | السيرفر |
+| `accounts/{uid}/entries/{id}` | سطر لكل طلب أو دفعة | صاحبه والأدمن | السيرفر |
+| `accounts/{uid}/days/{يوم}` | إجمالي اليوم | صاحبه والأدمن | السيرفر |
+| `stats/{يوم}` | `orders, sales, deliveryFees, platform` | الأدمن | السيرفر |
+| `config/app` | الإعدادات العامة (تحت) | أي مستخدم داخل | السيرفر |
+| `search/index` | أسماء كل المتاجر والأصناف | أي مستخدم داخل | السيرفر |
+| `audit_logs/{id}` | مين من الإدارة عمل إيه وإمتى | الأدمن | السيرفر |
+
+أي مسار مش في الجدول **مقفول** للكل.
+
+### اختيارات الصنف (`options`)
+
+```json
+[{ "name": "الحجم", "required": true, "max": 1,
+   "choices": [{ "name": "وسط", "price": 0 }, { "name": "كبير", "price": 35 }] }]
+```
+
+`price` هي الزيادة على سعر الصنف. الطلب بيحفظ `options` (الأسماء للعرض) و`selection` (الاختيار نفسه عشان «اطلب مرة أخرى»).
+
+### مواعيد العمل (`hours`)
+
+```json
+{ "from": 1080, "to": 120, "days": [0, 1, 2, 3, 4, 5, 6] }
+```
+
+بالدقايق من نص الليل بتوقيت القاهرة، والأحد = 0. المثال معناه 6 مساءً لـ2 صباحًا. ساعات بعد نص الليل تابعة لليوم اللي بدأ فيه الشغل.
+
+### الإعدادات (`config/app`)
+
+| الحقل | البداية | المعنى |
 |---|---|---|
-| `users/{uid}` | `uid, name, phone, email, photoUrl, role, isActive, isBlocked, createdAt, updatedAt, lastLogin` + `fcmToken, platform` (الكود موجود ومش موصول) + `isBanned` من الأدمن | العميل، الأدمن |
-| `users/{uid}/addresses/{id}` | `label, addressLine1/2, buildingNumber, floor, apartment, latitude, longitude, country, city, area, street, landmark, formattedAddress, isDefault, instructions` | العميل |
-| `categories/{id}` | `name, icon, imageUrl, sortOrder, isActive` | يدوي |
-| `merchants/{id}` | `ownerUid, storeName, storeType, logo, coverImage, description, rating, reviewsCount, deliveryFee, minimumOrder, estimatedDeliveryMinutes, isOpen, isApproved, isActive, latitude, longitude, address` | يدوي، التاجر (`isOpen`)، الأدمن (`isActive`) |
-| `merchants/{id}/products/{id}` | `name, description, price, discountPrice, isAvailable, sortOrder` + القسم في `category` أو `categoryId` + الصورة في `images[]` أو `imageUrl` | التاجر |
-| `restaurants/{id}` | **قديمة**. لسه مستخدمة غلط في إنشاء الطلب وفتح المحل (B-22، B-39) | التاجر |
-| `orders/{id}` | الطلب الأب: `userId, addressId, addressText, items[], subtotal, deliveryFee, taxes, total, status, paymentMethod, merchantIds[], driverIds[]` | العميل، السائق |
-| `sub_orders/{id}` | جزء كل محل: `parentOrderId, merchantId, merchantName, merchantLat/Lng, userId, customerName, customerPhone, customerLat/Lng, addressText, items[], subtotal, deliveryFee, total, status, driverId, notifiedDriverId, rejectedDrivers[]` | العميل، التاجر، السائق، الأدمن |
-| `drivers/{uid}` | `lat, lng, lastUpdated, isOnline, isAvailable, activeOrders, isActive` | السائق، الأدمن |
-| `audit_logs/{id}` | الأدمن بيعرضها، ومحدش بيكتب فيها | — |
+| `baseDeliveryFee` | 15 | رسوم التوصيل الأساسية |
+| `storesInBaseFee` | 2 | عدد المتاجر المشمولة فيها |
+| `extraStoreFee` | 10 | رسوم كل متجر زيادة |
+| `commissionPercent` | 0 | عمولة التطبيق من مبيعات المتجر |
+| `driverSharePercent` | 100 | نصيب السائق من رسوم التوصيل |
+| `maxStoresPerOrder` | 5 | أقصى متاجر في الطلب |
+| `maxActiveOrdersPerCustomer` | 3 | أقصى طلبات جارية للعميل |
+| `acceptingOrders`، `closedMessage` | `true` | إيقاف استقبال الطلبات، ورسالته |
+| `supportPhone` | فاضي | رقم خدمة العملاء |
+| `minBuild` | 0 | أقل نسخة مسموحة من التطبيق |
 
-**Storage:** صورة الملف الشخصي (`profile.jpg` لكل مستخدم)، و`merchant_products/{uid}/…`.
+## Realtime Database: موقع السائق
 
-**توحيد مطلوب:** `category` مع `categoryId`، و`images` مع `imageUrl`، و`isBanned` مع `isBlocked`، والاستغناء عن `restaurants`.
+```
+tracks/{orderId} = { customer, driver, pos: { lat, lng, t } }
+```
+
+- السيرفر بيفتحه مع آخر استلام، وبيمسحه مع التسليم أو الإلغاء.
+- السائق بيكتب `pos` بس، **فوق القيمة القديمة**.
+- بيقراه العميل والسائق بتوع الطلب والأدمن بس.
+
+## Storage
+
+| المسار | القراءة | الكتابة |
+|---|---|---|
+| `profile_pictures/{uid}/…` | أي مستخدم داخل | صاحبه، صور أقل من 3 ميجا |
+| `merchants/{uid}/…` | الكل | المتجر، صور أقل من 3 ميجا |
 
 ## دورة الطلب
 
+حالة كل متجر:
+
 ```
-orderReceived → accepted → preparing → readyForPickup → driverAssigned
-  → onTheWayToMerchant → atMerchant → pickedUp → onTheWay → arrived → delivered
+received ──قبول──▶ preparing ──جاهز──▶ ready ──استلام السائق──▶ pickedUp
+    └──────اعتذار──────┴──▶ rejected          (إلغاء الطلب كله ──▶ cancelled)
 ```
 
-نهايات تانية: `rejected` (التاجر)، `cancelled` (العميل أو الأدمن)، `driverUnavailable`.
+حالة الطلب **محسوبة** من المتاجر اللي لسه مشاركة:
 
-| المرحلة | بيحدّث `sub_orders` | بيحدّث `orders` |
-|---|---|---|
-| إنشاء | ✅ | ✅ |
-| قبول، رفض، تحضير، جاهز (التاجر) | ✅ | ❌ B-04 |
-| من `driverAssigned` لـ`delivered` (السائق) | ✅ | ✅ لكن للطلب كله (B-13) |
-| إلغاء العميل | ❌ B-05 | ✅ |
-| إلغاء أو إعادة إسناد الأدمن | ✅ | ❌ B-40 |
+| حالة الطلب | الشرط |
+|---|---|
+| `received` | كلهم لسه ماردوش |
+| `preparing` | واحد على الأقل قبل |
+| `ready` | كلهم جاهزين أو اتسلموا للسائق |
+| `onTheWay` | السائق استلم من كلهم، والتتبع يبدأ |
+| `arrived` | السائق ضغط «وصلت» |
+| `delivered` | السائق سلّم، والفلوس اتسجلت |
+| `rejected` | كل المتاجر اعتذرت |
+| `cancelled` | العميل أو الأدمن ألغى |
 
-**المستهدف:** `sub_orders` هو المصدر، وCloud Function واحدة تحسب حالة `orders` منه. ولو القرار محل واحد لكل طلب، الأفضل دمج المجموعتين.
+الطلب يتعرض على السائقين (`openToDrivers`) لما **كل** المتاجر ترد وواحد على الأقل يقبل.
 
-## الفهارس المركبة المطلوبة
+## الحسابات المالية
 
-مستنتجة من الاستعلامات في الكود، ولسه ما اتجربتش على Firestore حقيقي:
+عند التسليم، لكل طرف:
 
-| المجموعة | الحقول | المستخدم في |
-|---|---|---|
-| `orders` | `userId ↑, createdAt ↓` | طلبات العميل |
-| `merchants` | `isApproved ↑, isOpen ↑, rating ↓` | المحلات المشهورة |
-| `categories` | `isActive ↑, sortOrder ↑` | الأقسام |
-| `sub_orders` | `merchantId ↑, createdAt ↓` | طلبات التاجر |
-| `sub_orders` | `driverId ↑, status ↑, createdAt ↓` | سجل السائق |
+```
+السائق:  كسب   = رسوم التوصيل × نصيب السائق
+         الرصيد += كسب − الكاش اللي استلمه
+المتجر:  الرصيد += مبيعاته − العمولة
+التطبيق: الباقي = العمولة + الجزء الباقي من رسوم التوصيل
+```
 
-## متطلبات قواعد الأمان
+مجموع حركات أي طلب مع نصيب التطبيق = صفر، وده متغطي باختبار. الدفعة اللي الأدمن بيسجلها ليها رقم فريد، فلو النت قطع واتبعتت مرتين بتتسجل مرة واحدة.
 
-الوضع المستهدف بعد Cloud Functions:
+## الخصوصية
 
-| المجموعة | قراءة | كتابة |
-|---|---|---|
-| `users/{uid}` | صاحبها، الأدمن | صاحبها، **ماعدا** `role, isBlocked, isActive` |
-| `addresses` | صاحبها | صاحبها |
-| `categories` | الكل | الأدمن |
-| `merchants` | الكل لو معتمد، وصاحبها والأدمن | صاحبها لحقول محددة (`isOpen` والوصف)؛ `isApproved, isActive, rating, ownerUid` للأدمن والسيرفر |
-| `products` | الكل | صاحب المحل |
-| `orders` | العميل، والتاجر والسائق المرتبطين، والأدمن | السيرفر بس |
-| `sub_orders` | نفس الأطراف. السائق المتاح يشوف عرض **من غير موبايل العميل** لحد القبول | التاجر والسائق: انتقالات حالة مسموحة بس |
-| `drivers` | صاحبه، الأدمن، وعميل الطلب النشط | صاحبه للموقع والتوفر؛ `isActive` للأدمن |
-| `audit_logs` | الأدمن | السيرفر بس |
-
-حاليًا أي سائق بيستقبل كل عروض `readyForPickup` وفيها اسم العميل وموبايله وعنوانه.
+- موبايل العميل وعنوانه بيختفوا عن السائق بعد انتهاء الطلب.
+- السائق قبل القبول يشوف مكان مقرّب لحوالي 100 متر.
+- تعليق التقييم للمتجر والأدمن بس.
+- حذف الحساب بيمسح البيانات والعناوين والصور، ويغير الاسم في الطلبات القديمة لـ«حساب محذوف». المبالغ بتفضل للحسابات.

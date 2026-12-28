@@ -31,14 +31,18 @@ abstract final class LocalServer {
       if (Platform.isAndroid) '10.0.2.2' else 'localhost', // this computer, from an emulator
     };
     for (final candidate in candidates) {
-      if (await use(prefs, candidate)) return true;
+      if (await use(prefs, candidate, timeout: const Duration(seconds: 2))) return true;
     }
     return false;
   }
 
   /// Switches to [address] when a server really answers there.
-  static Future<bool> use(SharedPreferences prefs, String address) async {
-    if (!await _answers(address, const Duration(seconds: 2))) return false;
+  static Future<bool> use(
+    SharedPreferences prefs,
+    String address, {
+    Duration timeout = const Duration(seconds: 6), // typed by hand: be patient on weak Wi-Fi
+  }) async {
+    if (!await _answers(address, timeout)) return false;
     host = address;
     await prefs.setString(_key, address);
     return true;

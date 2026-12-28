@@ -1,63 +1,143 @@
-# التشغيل والبناء
+# التشغيل والبناء والاختبار
 
-## المتطلبات
+## 1. السيرفر المحلي
 
-- Flutter **3.44.1 أو أحدث** (Dart 3.12+). الـ`pubspec.lock` الحالي متولد بإصدار أحدث من 3.44.1: على 3.44.1 بيشتغل `flutter pub get` وبيغيّر 5 حزم، لكن `--enforce-lockfile` بيفشل. ثبّتوا إصدار واحد للفريق.
-- Java 17+ وAndroid SDK 36. لـiOS: ‏Mac وXcode 26+.
-- Firebase CLI للـEmulator.
+كل حاجة على جهازك: الحسابات وقاعدة البيانات والدوال والصور. **مفيش أي طريقة توصل منه للمشروع الحقيقي.**
 
-## التشغيل
+المطلوب: [Node.js 22](https://nodejs.org) و[Java 21](https://adoptium.net).
+
+على Windows: دبل كليك على `start-local.bat`. على Mac وLinux:
+
+```bash
+./start-local.sh
+```
+
+أول مرة بينزّل المطلوب وبيجهز بيانات تجريبية، فمحتاج نت. بعد كده بيحفظ كل اللي عملته لما تقفله بـ`Ctrl+C`. لو قفلت الشباك من علامة X التغييرات الأخيرة بتضيع.
+
+للرجوع للبيانات التجريبية من الأول:
+
+```bash
+node tools/local.mjs --reset
+```
+
+| العنوان | بيعرض |
+|---|---|
+| http://localhost:4000/firestore | كل البيانات |
+| http://localhost:4000/auth | الحسابات |
+| http://localhost:4000/logs | سجلات الدوال |
+
+> السيرفر المحلي مفتوح لأي جهاز على نفس الشبكة عشان الموبايل يوصله. شغّله على شبكة بيتك، مش على واي فاي عام.
+
+## 2. التطبيق على الموبايل
+
+1. ثبّت ملف `app-arm64-v8a-release.apk` (مناسب لأغلب الموبايلات الحديثة). للموبايلات القديمة `app-armeabi-v7a-release.apk`.
+2. الموبايل والكمبيوتر على نفس الواي فاي.
+3. افتح التطبيق واضغط «بحث تلقائي»، أو اكتب العنوان اللي ظاهر في شباك السيرفر.
+
+لتجربة طلب كامل محتاج 3 حسابات مع بعض: موبايلين والمتصفح، أو 3 متصفحات (تحت).
+
+**لو مش لاقي السيرفر:** اسمح لـJava وNode في Windows Firewall على الشبكات الخاصة، واتأكد إن الراوتر مش مفعّل «AP isolation».
+
+## 3. التشغيل من الكود
+
+محتاج Flutter **3.44.1** أو أحدث.
 
 ```bash
 flutter pub get
 ```
 
-على الـEmulator (الافتراضي). **ملاحظة:** إعداد الـEmulator والقواعد مش موجودين في الريبو لسه (المرحلة 2)، فلازم يتجهزوا الأول:
+على موبايل موصّل:
 
 ```bash
 flutter run
 ```
 
-على Firebase الحقيقي. بيكتب بيانات حقيقية:
+في المتصفح:
 
 ```bash
-flutter run --dart-define=FIREBASE_MODE=live
+flutter run -d chrome
 ```
 
-لموبايل حقيقي مع Emulator على الكمبيوتر:
+لفتح كذا دور مع بعض: ابنِ نسخة الويب وافتحها في نوافذ متصفح منفصلة (نافذة عادية، نافذة خاصة، متصفح تاني):
 
 ```bash
-flutter run --dart-define=FIREBASE_EMULATOR_HOST=<عنوان-الكمبيوتر-على-الشبكة>
+flutter build web --release
 ```
 
-## الفحص والاختبار
+```bash
+npx --yes serve build/web
+```
+
+**ملاحظة:** في المتصفح مع السيرفر المحلي، عمل Refresh بيخرّجك من الحساب. ده بسبب محاكي Firebase على الويب، ومش بيحصل على الموبايل.
+
+## 4. إعدادات البناء
+
+| الإعداد (`--dart-define`) | الافتراضي | المعنى |
+|---|---|---|
+| `FIREBASE_MODE` | محلي | `live` = المشروع الحقيقي. أي قيمة تانية = محلي |
+| `LOCAL_HOST` | فاضي | عنوان السيرفر المحلي ثابت |
+| `DATABASE_URL` | فاضي | عنوان Realtime Database الحقيقية. **مطلوب** في نسخة `live` |
+| `MAP_TILE_URL` | OpenStreetMap | مزود الخرائط |
+
+## 5. بناء أندرويد
+
+نسخة تجربة محلية (ملف لكل نوع معالج، حوالي 32 ميجا):
+
+```bash
+flutter build apk --release --split-per-abi
+```
+
+نسخة المتجر:
+
+```bash
+flutter build appbundle --release --dart-define=FIREBASE_MODE=live --dart-define=DATABASE_URL=<العنوان>
+```
+
+التوقيع: اعمل `android/key.properties` (ممنوع يدخل Git):
+
+```
+storeFile=../keys/release.jks
+storePassword=...
+keyAlias=release
+keyPassword=...
+```
+
+من غيره النسخة بتتوقع بمفتاح التجربة، والمتجر بيرفضها. لو عملت نسخة جديدة زوّد الرقم بعد `+` في `pubspec.yaml` و`AppEnv.buildNumber`؛ فيه اختبار بيتأكد إنهم زي بعض.
+
+## 6. الاختبارات
+
+فحص الكود:
 
 ```bash
 flutter analyze
 ```
 
-```bash
-flutter test test/unit test/integration test/widget_test.dart
-```
-
-⚠️ **ماتشغلش `flutter test` من غير تحديد مسارات**: ‏`test/seed_test.dart` بينده سكربت بيكتب بيانات بإعدادات Firebase الحقيقية (B-41).
-
-اختبارات الأخطاء المعروفة. الفشل هنا معناه إن الخطأ لسه موجود:
+اختبارات التطبيق:
 
 ```bash
-flutter test docs/repro_tests
+flutter test
 ```
 
-## بناء الإصدار
+قواعد التسعير والحالات (من غير سيرفر):
 
 ```bash
-flutter build appbundle --release --dart-define=FIREBASE_MODE=live
+npm --prefix functions run test:unit
 ```
 
-من غير `FIREBASE_MODE=live` التطبيق هيحاول يتصل بـEmulator محلي. والنسخة دي **ماتترفعش** على المتجر قبل المرحلة 4.
+رحلات كاملة على السيرفر المحلي والصلاحيات. **⚠️ بترجّع البيانات المحلية للبداية**، والسيرفر المحلي لازم يكون شغال:
 
-## حاجات تاخد بالك منها
+```bash
+npm --prefix functions run test:emulator
+```
 
-- `dependency_overrides` مثبتة على `path_provider_android` و`path_provider_foundation` بسبب مسار Flutter فيه مسافة على Windows. الأفضل نقل Flutter لمسار من غير مسافات وشيلها.
-- ملفات الـmocks متولدة: `dart run build_runner build --delete-conflicting-outputs`.
-- الـkeystore و`key.properties` ممنوع يدخلوا Git.
+شغّل الأربعة قبل أي نشر.
+
+## 7. مشاكل متوقعة
+
+| المشكلة | الحل |
+|---|---|
+| `The local server is already running` | فيه شباك تاني مفتوح، اقفله |
+| `Port … is not open` | برنامج تاني مستخدم المنفذ (8080 غالبًا). اقفله، أو أعد تشغيل الجهاز |
+| `Java 21 or newer is needed` | نزّل Java 21 وافتح شباك جديد |
+| البيانات اتلخبطت | `node tools/local.mjs --reset` |
+| خطأ مسارات على Windows أثناء بناء أندرويد | حط المشروع وFlutter في مسار قصير من غير مسافات أو عربي |
