@@ -75,8 +75,12 @@ class _OfferCard extends StatelessWidget {
           const Divider(height: 20),
           for (final s in stores)
             _place(Icons.storefront_rounded, s.name, s.address, AppColors.electricBlueLight),
-          _place(Icons.home_rounded, order.area.isEmpty ? 'عنوان العميل' : order.area, 'العنوان الكامل بعد القبول',
-              AppColors.success),
+          _place(
+            Icons.home_rounded,
+            order.area.isEmpty ? 'عنوان العميل' : order.area,
+            'العنوان الكامل بعد القبول',
+            AppColors.success,
+          ),
           const SizedBox(height: 8),
           Text(
             '${storesCount(stores.length)} • نحو ${distance(trip)} • تحصّل ${money(order.total)} نقدًا',
@@ -90,21 +94,21 @@ class _OfferCard extends StatelessWidget {
   }
 
   Widget _place(IconData icon, String title, String subtitle, Color color) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 4),
-        child: Row(
-          children: [
-            Icon(icon, color: color, size: 20),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(title, style: AppTypography.titleSmall),
-                  if (subtitle.isNotEmpty) Text(subtitle, style: AppTypography.bodySmall),
-                ],
-              ),
-            ),
-          ],
+    padding: const EdgeInsets.symmetric(vertical: 4),
+    child: Row(
+      children: [
+        Icon(icon, color: color, size: 20),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: AppTypography.titleSmall),
+              if (subtitle.isNotEmpty) Text(subtitle, style: AppTypography.bodySmall),
+            ],
+          ),
         ),
-      );
+      ],
+    ),
+  );
 }

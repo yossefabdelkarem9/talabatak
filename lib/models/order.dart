@@ -1,3 +1,4 @@
+import 'catalog.dart';
 import 'parse.dart';
 
 /// Same names as the server's statuses (functions/src/domain.js).
@@ -39,15 +40,31 @@ enum StoreStatus {
 }
 
 class OrderItem {
-  const OrderItem({required this.name, required this.price, required this.quantity, this.notes = ''});
+  const OrderItem({
+    required this.name,
+    required this.price,
+    required this.quantity,
+    this.productId = '',
+    this.options = const [],
+    this.selection = const [],
+    this.notes = '',
+  });
 
   factory OrderItem.fromMap(Json d) => OrderItem(
-        name: d.str('name'),
-        price: d.number('price'),
-        quantity: d.integer('quantity'),
-        notes: d.str('notes'),
-      );
+    name: d.str('name'),
+    price: d.number('price'),
+    quantity: d.integer('quantity'),
+    productId: d.str('productId'),
+    options: d.strings('options'),
+    selection: parseSelection(d.maps('selection')),
+    notes: d.str('notes'),
+  );
 
+  final String productId;
+
+  /// Names of the chosen size and extras, already inside [price].
+  final List<String> options;
+  final List<Selection> selection;
   final String name;
   final double price;
   final int quantity;
@@ -72,17 +89,17 @@ class OrderStore {
   });
 
   factory OrderStore.fromMap(String id, Json d, {String rejection = ''}) => OrderStore(
-        id: id,
-        name: d.str('name'),
-        status: StoreStatus.parse(d['status']),
-        phone: d.str('phone'),
-        address: d.str('address'),
-        latitude: d.number('lat'),
-        longitude: d.number('lng'),
-        subtotal: d.number('subtotal'),
-        items: d.maps('items').map(OrderItem.fromMap).toList(),
-        rejection: rejection,
-      );
+    id: id,
+    name: d.str('name'),
+    status: StoreStatus.parse(d['status']),
+    phone: d.str('phone'),
+    address: d.str('address'),
+    latitude: d.number('lat'),
+    longitude: d.number('lng'),
+    subtotal: d.number('subtotal'),
+    items: d.maps('items').map(OrderItem.fromMap).toList(),
+    rejection: rejection,
+  );
 
   final String id;
   final String name;
@@ -119,6 +136,7 @@ class Order {
     this.times = const {},
     this.cancelReason = '',
     this.createdAt,
+    this.isRated = false,
   });
 
   factory Order.fromMap(String id, Json d) {
@@ -156,6 +174,7 @@ class Order {
       },
       cancelReason: d.str('cancelReason'),
       createdAt: d.date('createdAt'),
+      isRated: d['rating'] is Map,
     );
   }
 
@@ -180,13 +199,30 @@ class Order {
   final Map<String, DateTime> times;
   final String cancelReason;
   final DateTime? createdAt;
+  final bool isRated;
 
   List<OrderStore> get liveStores => stores.where((s) => s.status.isLive).toList();
 
   /// The driver's position is shared only from the last pickup to delivery.
   bool get isTracked => status == OrderStatus.onTheWay || status == OrderStatus.arrived;
 
-  bool get canCancel => status == OrderStatus.received;
+  bool get canCancel => active && status == OrderStatus.received;
+  bool get canRate => status == OrderStatus.delivered && !isRated;
+
+  /// Something is stuck and the admin should look: a store has not answered
+  /// for 5 minutes, or no driver took the order for 10.
+  String? delayAt(DateTime now) {
+    int since(DateTime? t) => t == null ? 0 : now.difference(t).inMinutes;
+    if (!active) return null;
+    final silent = stores.where((s) => s.status == StoreStatus.received);
+    if (silent.isNotEmpty && since(createdAt) >= 5) {
+      return '${silent.map((s) => s.name).join('، ')} بدون رد منذ ${since(createdAt)} دقيقة';
+    }
+    if (openToDrivers && since(times['preparing']) >= 10) {
+      return 'بدون سائق منذ ${since(times['preparing'])} دقيقة';
+    }
+    return null;
+  }
 }
 
 /// Private delivery details, readable only by the customer, the assigned
@@ -202,13 +238,13 @@ class OrderContact {
   });
 
   factory OrderContact.fromMap(Json d) => OrderContact(
-        name: d.str('name'),
-        phone: d.str('phone'),
-        address: d.str('address'),
-        instructions: d.str('instructions'),
-        latitude: d.number('lat'),
-        longitude: d.number('lng'),
-      );
+    name: d.str('name'),
+    phone: d.str('phone'),
+    address: d.str('address'),
+    instructions: d.str('instructions'),
+    latitude: d.number('lat'),
+    longitude: d.number('lng'),
+  );
 
   final String name;
   final String phone;
@@ -234,17 +270,17 @@ class StoreOrder {
   });
 
   factory StoreOrder.fromMap(Json d) => StoreOrder(
-        orderId: d.str('orderId'),
-        code: d.str('code'),
-        customerName: d.str('customerName'),
-        status: StoreStatus.parse(d['status']),
-        items: d.maps('items').map(OrderItem.fromMap).toList(),
-        subtotal: d.number('subtotal'),
-        note: d.str('note'),
-        driverName: d.str('driverName'),
-        delivered: d.flag('delivered'),
-        createdAt: d.date('createdAt'),
-      );
+    orderId: d.str('orderId'),
+    code: d.str('code'),
+    customerName: d.str('customerName'),
+    status: StoreStatus.parse(d['status']),
+    items: d.maps('items').map(OrderItem.fromMap).toList(),
+    subtotal: d.number('subtotal'),
+    note: d.str('note'),
+    driverName: d.str('driverName'),
+    delivered: d.flag('delivered'),
+    createdAt: d.date('createdAt'),
+  );
 
   final String orderId;
   final String code;

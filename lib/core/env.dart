@@ -15,6 +15,10 @@ abstract final class AppEnv {
   /// Optional fixed address of the local server, e.g. `192.168.1.10`.
   static const localHost = String.fromEnvironment('LOCAL_HOST');
 
+  /// The number after `+` in pubspec.yaml (a test keeps them equal). The admin
+  /// can require a newer one.
+  static const buildNumber = 1;
+
   static const functionsRegion = 'europe-west1';
 
   /// Address of the live-location database of the real project. Empty = the

@@ -34,7 +34,9 @@ class _ServerAddressScreenState extends State<ServerAddressScreen> {
     final address = westernDigits(_host.text).trim();
     if (address.isEmpty) throw const AppException('اكتب عنوان الكمبيوتر أولًا.');
     if (!await LocalServer.use(widget.prefs, address)) {
-      throw const AppException('لا يوجد سيرفر على هذا العنوان. تأكد أنه يعمل وأن الموبايل على نفس الواي فاي.');
+      throw const AppException(
+        'لا يوجد سيرفر على هذا العنوان. تأكد أنه يعمل وأن الموبايل على نفس الواي فاي.',
+      );
     }
     await widget.onConnected();
   }
@@ -75,7 +77,10 @@ class _ServerAddressScreenState extends State<ServerAddressScreen> {
                 controller: _host,
                 textDirection: TextDirection.ltr,
                 keyboardType: TextInputType.number,
-                decoration: const InputDecoration(hintText: '192.168.1.10', hintTextDirection: TextDirection.ltr),
+                decoration: const InputDecoration(
+                  hintText: '192.168.1.10',
+                  hintTextDirection: TextDirection.ltr,
+                ),
               ),
               const SizedBox(height: 12),
               AppButton(label: 'اتصال', kind: ButtonKind.outline, onPressed: _connect),

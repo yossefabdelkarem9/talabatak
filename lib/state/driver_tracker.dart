@@ -66,10 +66,9 @@ class DriverTracker extends ChangeNotifier {
     }
     if (_orderId != orderId) return;
     await _sub?.cancel();
-    _sub = Geolocator.getPositionStream(locationSettings: _settings()).listen(
-      _onPosition,
-      onError: (Object _) => _set(TrackerState.gpsOff),
-    );
+    _sub = Geolocator.getPositionStream(
+      locationSettings: _settings(),
+    ).listen(_onPosition, onError: (Object _) => _set(TrackerState.gpsOff));
   }
 
   void _onPosition(Position p) {
@@ -88,21 +87,21 @@ class DriverTracker extends ChangeNotifier {
     if (kIsWeb) return const LocationSettings(distanceFilter: _minMetres);
     return switch (defaultTargetPlatform) {
       TargetPlatform.android => AndroidSettings(
-          distanceFilter: _minMetres,
-          intervalDuration: minInterval,
-          // Keeps sharing while the driver uses the maps app.
-          foregroundNotificationConfig: const ForegroundNotificationConfig(
-            notificationTitle: 'توصيل جارٍ',
-            notificationText: 'موقعك ظاهر للعميل حتى تسليم الطلب',
-            enableWakeLock: true,
-          ),
+        distanceFilter: _minMetres,
+        intervalDuration: minInterval,
+        // Keeps sharing while the driver uses the maps app.
+        foregroundNotificationConfig: const ForegroundNotificationConfig(
+          notificationTitle: 'توصيل جارٍ',
+          notificationText: 'موقعك ظاهر للعميل حتى تسليم الطلب',
+          enableWakeLock: true,
         ),
+      ),
       TargetPlatform.iOS => AppleSettings(
-          distanceFilter: _minMetres,
-          activityType: ActivityType.automotiveNavigation,
-          allowBackgroundLocationUpdates: true,
-          showBackgroundLocationIndicator: true,
-        ),
+        distanceFilter: _minMetres,
+        activityType: ActivityType.automotiveNavigation,
+        allowBackgroundLocationUpdates: true,
+        showBackgroundLocationIndicator: true,
+      ),
       _ => const LocationSettings(distanceFilter: _minMetres),
     };
   }

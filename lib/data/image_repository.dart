@@ -20,31 +20,31 @@ class ImageRepository {
 
   /// Returns null when the person closes the picker.
   Future<XFile?> pick({bool camera = false}) => guard(() async {
-        final file = await _picker.pickImage(
-          source: camera ? ImageSource.camera : ImageSource.gallery,
-          maxWidth: 1080,
-          maxHeight: 1080,
-          imageQuality: 80,
-        );
-        if (file != null && await file.length() > _maxBytes) {
-          throw const AppException('الصورة كبيرة جدًا. الحد الأقصى 3 ميجابايت.');
-        }
-        return file;
-      });
+    final file = await _picker.pickImage(
+      source: camera ? ImageSource.camera : ImageSource.gallery,
+      maxWidth: 1080,
+      maxHeight: 1080,
+      imageQuality: 80,
+    );
+    if (file != null && await file.length() > _maxBytes) {
+      throw const AppException('الصورة كبيرة جدًا. الحد الأقصى 3 ميجابايت.');
+    }
+    return file;
+  });
 
   Future<String> uploadProfile(String uid, XFile file) => _upload('profile_pictures/$uid', file);
   Future<String> uploadStore(String storeId, XFile file) => _upload('merchants/$storeId', file);
 
   /// A new name every time, so phones never show an old cached picture.
   Future<String> _upload(String folder, XFile file) => guard(() async {
-        final ref = _storage.ref('$folder/${newId(_db)}');
-        final type = file.mimeType ?? (file.name.toLowerCase().endsWith('.png') ? 'image/png' : 'image/jpeg');
-        await ref.putData(
-          await file.readAsBytes(),
-          SettableMetadata(contentType: type, cacheControl: 'public, max-age=31536000'),
-        );
-        return ref.getDownloadURL();
-      });
+    final ref = _storage.ref('$folder/${newId(_db)}');
+    final type = file.mimeType ?? (file.name.toLowerCase().endsWith('.png') ? 'image/png' : 'image/jpeg');
+    await ref.putData(
+      await file.readAsBytes(),
+      SettableMetadata(contentType: type, cacheControl: 'public, max-age=31536000'),
+    );
+    return ref.getDownloadURL();
+  });
 
   /// Best effort: a picture that is no longer used costs storage, nothing else.
   Future<void> deleteUrl(String url) async {

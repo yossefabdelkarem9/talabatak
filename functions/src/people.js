@@ -1,7 +1,7 @@
 import { getStorage } from 'firebase-admin/storage';
 import { logger } from 'firebase-functions/v2';
 import { add, audit, auth, callable, db, fail, id, loadConfig, now, num, str } from './firebase.js';
-import { DEFAULT_CONFIG, money } from './domain.js';
+import { money } from './domain.js';
 
 const phoneNumber = (value) => {
   const digits = str(value, 'رقم الموبايل', { max: 20 }).replace(/[\s-]/g, '');
@@ -125,6 +125,43 @@ export const adminSetBlocked = callable(['admin'], async (actor) => {
   if (blocked) await auth.revokeRefreshTokens(uid);
 });
 
+/**
+ * Corrects a work account: name, phone, a new password for someone who lost
+ * theirs, or the categories a store is listed under.
+ */
+export const adminUpdateStaff = callable(['admin'], async (actor) => {
+  const { data } = actor;
+  const uid = id(data.uid);
+  const name = str(data.name, 'الاسم', { min: 2, max: 50 });
+  const phone = phoneNumber(data.phone);
+  const password = data.password ? str(data.password, 'كلمة المرور', { min: 8, max: 64 }) : null;
+  const categoryIds = Array.isArray(data.categoryIds)
+    ? [...new Set(data.categoryIds.map((c) => id(c, 'القسم')))].slice(0, 5)
+    : null;
+  if (categoryIds?.length === 0) fail('اختر قسمًا واحدًا على الأقل.', 'invalid-argument');
+
+  await db.runTransaction(async (tx) => {
+    const [user, driver, merchant] = await tx.getAll(
+      db.doc(`users/${uid}`),
+      db.doc(`drivers/${uid}`),
+      db.doc(`merchants/${uid}`),
+    );
+    if (!user.exists || user.get('role') === 'customer') fail('هذا ليس حساب عمل.', 'not-found');
+    tx.update(user.ref, { name, phone, updatedAt: now() });
+    if (driver.exists) {
+      tx.update(driver.ref, { name, phone });
+      tx.set(db.doc(`accounts/${uid}`), { name }, { merge: true });
+    }
+    if (merchant.exists && categoryIds) tx.update(merchant.ref, { categoryIds });
+    // The password itself is never written anywhere.
+    audit(tx, actor, 'staff.update', uid, { name, passwordChanged: password !== null });
+  });
+  if (password) {
+    await auth.updateUser(uid, { password });
+    await auth.revokeRefreshTokens(uid);
+  }
+});
+
 const CONFIG_LIMITS = {
   baseDeliveryFee: 1000,
   storesInBaseFee: 10,
@@ -133,17 +170,23 @@ const CONFIG_LIMITS = {
   driverSharePercent: 100,
   maxStoresPerOrder: 10,
   maxActiveOrdersPerCustomer: 20,
+  minBuild: 1_000_000,
 };
 
 export const adminSaveConfig = callable(['admin'], async (actor) => {
   const next = {};
-  for (const key of Object.keys(DEFAULT_CONFIG)) {
+  for (const key of Object.keys(CONFIG_LIMITS)) {
     if (key in actor.data) next[key] = num(actor.data[key], key, { max: CONFIG_LIMITS[key] });
   }
   for (const key of ['storesInBaseFee', 'maxStoresPerOrder', 'maxActiveOrdersPerCustomer']) {
     if (key in next && (!Number.isInteger(next[key]) || next[key] < 1)) {
       fail('عدد المتاجر أو الطلبات يجب أن يكون رقمًا صحيحًا.', 'invalid-argument');
     }
+  }
+  if ('acceptingOrders' in actor.data) next.acceptingOrders = actor.data.acceptingOrders === true;
+  if ('closedMessage' in actor.data) next.closedMessage = str(actor.data.closedMessage, 'الرسالة', { min: 0 });
+  if ('supportPhone' in actor.data) {
+    next.supportPhone = actor.data.supportPhone ? phoneNumber(actor.data.supportPhone) : '';
   }
   await db.runTransaction(async (tx) => {
     const before = await loadConfig(tx);
@@ -202,13 +245,16 @@ export const deleteMyAccount = callable(['customer'], async ({ uid, role }) => {
     .limit(1)
     .get();
   if (!active.empty) fail('لديك طلب جارٍ. احذف الحساب بعد انتهائه.');
-  const orders = await db.collection('orders').where('userId', '==', uid).select('merchantIds').get();
+  const orders = await db.collection('orders').where('userId', '==', uid).select('merchantIds', 'rating').get();
   const writer = db.bulkWriter();
   for (const order of orders.docs) {
     const { ref } = order;
     writer.update(ref, { customerName: DELETED_NAME });
     for (const merchantId of order.get('merchantIds')) {
       writer.update(db.doc(`sub_orders/${order.id}_${merchantId}`), { customerName: DELETED_NAME });
+      if (order.get('rating')?.stores?.[merchantId]) {
+        writer.update(db.doc(`merchants/${merchantId}/reviews/${order.id}`), { customerName: DELETED_NAME });
+      }
     }
     writer.delete(ref.collection('private').doc('contact'));
   }

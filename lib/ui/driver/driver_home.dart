@@ -62,7 +62,9 @@ class _Work extends StatelessWidget {
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-              child: PageWidth(child: _OnlineSwitch(uid: uid, isOnline: me.isOnline)),
+              child: PageWidth(
+                child: _OnlineSwitch(uid: uid, isOnline: me.isOnline),
+              ),
             ),
             Expanded(
               child: me.isOnline
@@ -88,14 +90,14 @@ class _OnlineSwitch extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Panel(
-        padding: EdgeInsets.zero,
-        color: isOnline ? AppColors.successBg : null,
-        child: SwitchListTile(
-          title: Text(isOnline ? 'متاح لاستلام الطلبات' : 'غير متاح', style: AppTypography.titleMedium),
-          value: isOnline,
-          onChanged: (v) => tryAction(context, () => sl<OrderRepository>().setOnline(uid, v)),
-        ),
-      );
+    padding: EdgeInsets.zero,
+    color: isOnline ? AppColors.successBg : null,
+    child: SwitchListTile(
+      title: Text(isOnline ? 'متاح لاستلام الطلبات' : 'غير متاح', style: AppTypography.titleMedium),
+      value: isOnline,
+      onChanged: (v) => tryAction(context, () => sl<OrderRepository>().setOnline(uid, v)),
+    ),
+  );
 }
 
 class _History extends StatelessWidget {
@@ -105,20 +107,20 @@ class _History extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => PageWidth(
-        child: PagedList<Order>(
-          pager: () => sl<OrderRepository>().driverHistory(uid),
-          empty: const MessageView(icon: Icons.history_rounded, title: 'لم توصّل طلبات بعد'),
-          itemBuilder: (_, o) => Panel(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                InfoRow('طلب ${o.code}', money(o.total), strong: true),
-                Text(o.liveStores.map((s) => s.name).join('، '), style: AppTypography.bodyMedium),
-                InfoRow(o.area, 'التوصيل ${money(o.deliveryFee)}'),
-                Text(dateTime(o.times['delivered'] ?? o.createdAt), style: AppTypography.caption),
-              ],
-            ),
-          ),
+    child: PagedList<Order>(
+      pager: () => sl<OrderRepository>().driverHistory(uid),
+      empty: const MessageView(icon: Icons.history_rounded, title: 'لم توصّل طلبات بعد'),
+      itemBuilder: (_, o) => Panel(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            InfoRow('طلب ${o.code}', money(o.total), strong: true),
+            Text(o.liveStores.map((s) => s.name).join('، '), style: AppTypography.bodyMedium),
+            InfoRow(o.area, 'التوصيل ${money(o.deliveryFee)}'),
+            Text(dateTime(o.times['delivered'] ?? o.createdAt), style: AppTypography.caption),
+          ],
         ),
-      );
+      ),
+    ),
+  );
 }

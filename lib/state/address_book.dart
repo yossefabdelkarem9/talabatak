@@ -38,15 +38,20 @@ class AddressBook extends ChangeNotifier {
     isLoading = _uid != null;
     notifyListeners();
     if (_uid == null) return;
-    _sub = _repo.watch(_uid!).listen((list) {
-      items = list;
-      isLoading = false;
-      notifyListeners();
-    }, onError: (Object e, StackTrace s) {
-      error = toAppException(e, s).message;
-      isLoading = false;
-      notifyListeners();
-    });
+    _sub = _repo
+        .watch(_uid!)
+        .listen(
+          (list) {
+            items = list;
+            isLoading = false;
+            notifyListeners();
+          },
+          onError: (Object e, StackTrace s) {
+            error = toAppException(e, s).message;
+            isLoading = false;
+            notifyListeners();
+          },
+        );
   }
 
   void select(String id) {

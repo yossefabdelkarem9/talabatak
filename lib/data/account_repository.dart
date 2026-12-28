@@ -14,15 +14,17 @@ class AccountRepository {
 
   Stream<Account?> watch(String id) => _db.doc('accounts/$id').watch(Account.fromMap);
 
-  Stream<DayTotals> watchToday(String id) => _db
-      .doc('accounts/$id/days/${dayKey(DateTime.now())}')
+  /// Totals of the last [days] days, today included.
+  Stream<DayTotals> watchDays(String id, int days) => _db
+      .collection('accounts/$id/days')
+      .where(FieldPath.documentId, isGreaterThanOrEqualTo: firstDayKey(days))
       .watch((_, d) => DayTotals.fromMap(d))
-      .map((d) => d ?? const DayTotals());
+      .map((all) => all.fold(const DayTotals(), (total, day) => total + day));
 
   Pager<AccountEntry> entries(String id) => Pager(
-        _db.collection('accounts/$id/entries').orderBy('createdAt', descending: true),
-        AccountEntry.fromMap,
-      );
+    _db.collection('accounts/$id/entries').orderBy('createdAt', descending: true),
+    AccountEntry.fromMap,
+  );
 
   /// Admin: drivers holding the most cash first, or stores owed the most.
   Stream<List<Account>> watchAll(String type) => _db
@@ -42,12 +44,11 @@ class AccountRepository {
     required double amount,
     required bool incoming,
     String note = '',
-  }) =>
-      _backend.call('adminRecordPayment', {
-        'accountId': accountId,
-        'paymentId': paymentId,
-        'amount': amount,
-        'direction': incoming ? 'in' : 'out',
-        'note': note,
-      });
+  }) => _backend.call('adminRecordPayment', {
+    'accountId': accountId,
+    'paymentId': paymentId,
+    'amount': amount,
+    'direction': incoming ? 'in' : 'out',
+    'note': note,
+  });
 }

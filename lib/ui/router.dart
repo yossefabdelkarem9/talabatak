@@ -21,10 +21,12 @@ import 'customer/cart_screen.dart';
 import 'customer/category_screen.dart';
 import 'customer/checkout_screen.dart';
 import 'customer/customer_home.dart';
+import 'customer/favorites_screen.dart';
 import 'customer/order_screen.dart';
 import 'customer/search_screen.dart';
 import 'customer/store_screen.dart';
 import 'driver/driver_home.dart';
+import 'legal/legal_screen.dart';
 import 'merchant/merchant_home.dart';
 
 abstract final class Routes {
@@ -47,16 +49,22 @@ abstract final class Routes {
   static String store(String id) => '/store/$id';
   static String order(String id) => '/order/$id';
 
+  static const favorites = '/favorites';
+
+  /// Open to everybody, signed in or not.
+  static const privacy = '/legal/privacy';
+  static const terms = '/legal/terms';
+
   static const driver = '/driver';
   static const merchant = '/merchant';
   static const admin = '/admin';
 
   static String homeOf(Role role) => switch (role) {
-        Role.customer => home,
-        Role.driver => driver,
-        Role.merchant => merchant,
-        Role.admin => admin,
-      };
+    Role.customer => home,
+    Role.driver => driver,
+    Role.merchant => merchant,
+    Role.admin => admin,
+  };
 }
 
 const onboardingDoneKey = 'onboarding_done';
@@ -71,6 +79,8 @@ String? redirectFor({
   required String location,
 }) {
   String? only(String route) => location == route ? null : route;
+
+  if (location == Routes.privacy || location == Routes.terms) return null;
 
   switch (status) {
     case SessionStatus.loading:
@@ -132,6 +142,9 @@ GoRouter createRouter(Session session) {
         Routes.addressForm,
         (s) => AddressFormScreen(address: s.extra is Address ? s.extra! as Address : null),
       ),
+      page(Routes.favorites, (_) => const FavoritesScreen()),
+      page(Routes.privacy, (_) => const LegalScreen.privacy()),
+      page(Routes.terms, (_) => const LegalScreen.terms()),
       page(Routes.driver, (_) => const DriverHome()),
       page(Routes.merchant, (_) => const MerchantHome()),
       page(Routes.admin, (_) => const AdminHome()),

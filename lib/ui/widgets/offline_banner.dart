@@ -65,7 +65,10 @@ class _OfflineBannerState extends State<OfflineBanner> {
                       const SizedBox(width: 8),
                       Text(
                         'أنت غير متصل بالإنترنت',
-                        style: AppTypography.caption.copyWith(color: Colors.white, fontWeight: FontWeight.bold),
+                        style: AppTypography.caption.copyWith(
+                          color: Colors.white,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                     ],
                   ),

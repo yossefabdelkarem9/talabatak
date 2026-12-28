@@ -24,18 +24,20 @@ class AppUser {
     this.role = Role.customer,
     this.isBlocked = false,
     this.createdAt,
+    this.favorites = const [],
   });
 
   factory AppUser.fromMap(String uid, Json d) => AppUser(
-        uid: uid,
-        name: d.str('name'),
-        phone: d.str('phone'),
-        email: d.str('email'),
-        photoUrl: d.str('photoUrl'),
-        role: Role.parse(d['role']),
-        isBlocked: d.flag('isBlocked') || !d.flag('isActive', or: true),
-        createdAt: d.date('createdAt'),
-      );
+    uid: uid,
+    name: d.str('name'),
+    phone: d.str('phone'),
+    email: d.str('email'),
+    photoUrl: d.str('photoUrl'),
+    role: Role.parse(d['role']),
+    isBlocked: d.flag('isBlocked') || !d.flag('isActive', or: true),
+    createdAt: d.date('createdAt'),
+    favorites: d.strings('favorites'),
+  );
 
   final String uid;
   final String name;
@@ -45,6 +47,9 @@ class AppUser {
   final Role role;
   final bool isBlocked;
   final DateTime? createdAt;
+
+  /// Ids of favourite stores.
+  final List<String> favorites;
 
   /// Orders need a name and a phone the driver can call.
   bool get isComplete => name.trim().length >= 2 && phone.isNotEmpty;

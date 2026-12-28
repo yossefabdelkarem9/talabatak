@@ -41,19 +41,35 @@ class OrderRepository {
     required List<CartLine> lines,
     required double expectedTotal,
     String note = '',
-  }) =>
-      _backend.call('createOrder', {
-        'orderId': orderId,
-        'addressId': addressId,
-        'expectedTotal': expectedTotal,
-        'note': note,
-        'items': [
-          for (final l in lines)
-            {'merchantId': l.storeId, 'productId': l.productId, 'quantity': l.quantity, 'notes': l.notes},
-        ],
-      });
+  }) => _backend.call('createOrder', {
+    'orderId': orderId,
+    'addressId': addressId,
+    'expectedTotal': expectedTotal,
+    'note': note,
+    'items': [
+      for (final l in lines)
+        {
+          'merchantId': l.storeId,
+          'productId': l.productId,
+          'quantity': l.quantity,
+          'notes': l.notes,
+          'options': [
+            for (final s in l.selection) {'group': s.group, 'choice': s.choice},
+          ],
+        },
+    ],
+  });
 
   Future<void> cancel(String orderId) => _backend.call('cancelOrder', {'orderId': orderId});
+
+  /// Stars from 1 to 5, once per order. The comment is private.
+  Future<void> rate(String orderId, {required Map<String, int> stores, int? driver, String comment = ''}) =>
+      _backend.call('rateOrder', {
+        'orderId': orderId,
+        'stores': stores,
+        'driver': ?driver,
+        'comment': comment,
+      });
 
   // ── Store ──
 
@@ -66,13 +82,13 @@ class OrderRepository {
       .watch((_, d) => StoreOrder.fromMap(d));
 
   Pager<StoreOrder> storeHistory(String storeId) => Pager(
-        _db
-            .collection('sub_orders')
-            .where('merchantId', isEqualTo: storeId)
-            .where('active', isEqualTo: false)
-            .orderBy('createdAt', descending: true),
-        (_, d) => StoreOrder.fromMap(d),
-      );
+    _db
+        .collection('sub_orders')
+        .where('merchantId', isEqualTo: storeId)
+        .where('active', isEqualTo: false)
+        .orderBy('createdAt', descending: true),
+    (_, d) => StoreOrder.fromMap(d),
+  );
 
   Future<void> storeAction(String orderId, MerchantAction action, {String? reason}) =>
       _backend.call('merchantOrderAction', {'orderId': orderId, 'action': action.name, 'reason': ?reason});
@@ -84,19 +100,16 @@ class OrderRepository {
   Future<void> setOnline(String uid, bool online) =>
       guard(() => _db.doc('drivers/$uid').update({'isOnline': online}));
 
-  Stream<List<Order>> watchOffers() => _orders
-      .where('openToDrivers', isEqualTo: true)
-      .orderBy('createdAt')
-      .limit(30)
-      .watch(Order.fromMap);
+  Stream<List<Order>> watchOffers() =>
+      _orders.where('openToDrivers', isEqualTo: true).orderBy('createdAt').limit(30).watch(Order.fromMap);
 
   Pager<Order> driverHistory(String uid) => Pager(
-        _orders
-            .where('driverId', isEqualTo: uid)
-            .where('status', isEqualTo: OrderStatus.delivered.name)
-            .orderBy('createdAt', descending: true),
-        Order.fromMap,
-      );
+    _orders
+        .where('driverId', isEqualTo: uid)
+        .where('status', isEqualTo: OrderStatus.delivered.name)
+        .orderBy('createdAt', descending: true),
+    Order.fromMap,
+  );
 
   Future<void> accept(String orderId) => _backend.call('acceptDelivery', {'orderId': orderId});
   Future<void> release(String orderId) => _backend.call('releaseDelivery', {'orderId': orderId});
@@ -113,10 +126,8 @@ class OrderRepository {
       .limit(100)
       .watch(Order.fromMap);
 
-  Pager<Order> finished() => Pager(
-        _orders.where('active', isEqualTo: false).orderBy('createdAt', descending: true),
-        Order.fromMap,
-      );
+  Pager<Order> finished() =>
+      Pager(_orders.where('active', isEqualTo: false).orderBy('createdAt', descending: true), Order.fromMap);
 
   Future<void> adminCancel(String orderId, String reason) =>
       _backend.call('adminOrderAction', {'orderId': orderId, 'action': 'cancel', 'reason': reason});

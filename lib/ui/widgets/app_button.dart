@@ -69,7 +69,9 @@ class _AppButtonState extends State<AppButton> {
             borderRadius: radius,
             gradient: enabled ? gradient : null,
             color: enabled || border != null ? null : AppColors.surfaceHighest,
-            border: border == null ? null : Border.all(color: enabled ? border : AppColors.borderLight, width: 1.5),
+            border: border == null
+                ? null
+                : Border.all(color: enabled ? border : AppColors.borderLight, width: 1.5),
           ),
           child: InkWell(
             onTap: enabled && !_busy ? _run : null,

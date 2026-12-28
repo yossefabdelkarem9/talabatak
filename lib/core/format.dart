@@ -9,13 +9,23 @@ String money(num value) {
 
 double roundMoney(num value) => (value * 100).round() / 100;
 
-String time(DateTime? t) => t == null ? '—' : DateFormat('h:mm', 'en').format(t) + (t.hour < 12 ? ' ص' : ' م');
+String time(DateTime? t) =>
+    t == null ? '—' : DateFormat('h:mm', 'en').format(t) + (t.hour < 12 ? ' ص' : ' م');
+
+/// Minutes since midnight as a clock time.
+String clock(int minutes) => time(DateTime(2000, 1, 1, minutes ~/ 60, minutes % 60));
 
 String dateTime(DateTime? t) => t == null ? '—' : '${DateFormat('d/M/yyyy', 'en').format(t)} ${time(t)}';
 
 /// Id of today's totals document: the calendar day in Egypt, as the server
 /// writes it. Phones used here are on Egypt time.
 String dayKey(DateTime t) => DateFormat('yyyy-MM-dd', 'en').format(t);
+
+/// The oldest day of a report that covers [days] days and ends today.
+String firstDayKey(int days) {
+  final now = DateTime.now();
+  return dayKey(DateTime(now.year, now.month, now.day - days + 1));
+}
 
 String distance(double metres) =>
     metres < 1000 ? '${(metres / 10).round() * 10} م' : '${(metres / 1000).toStringAsFixed(1)} كم';

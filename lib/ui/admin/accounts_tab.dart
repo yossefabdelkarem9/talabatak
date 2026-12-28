@@ -44,7 +44,10 @@ class _AccountsTabState extends State<AccountsTab> {
               stream: () => sl<AccountRepository>().watchAll(_type),
               builder: (_, accounts) {
                 if (accounts.isEmpty) {
-                  return const MessageView(icon: Icons.account_balance_wallet_rounded, title: 'لا توجد حسابات');
+                  return const MessageView(
+                    icon: Icons.account_balance_wallet_rounded,
+                    title: 'لا توجد حسابات',
+                  );
                 }
                 // Drivers holding most cash first; stores owed most first.
                 final list = _type == 'driver' ? accounts : accounts.reversed.toList();
@@ -79,47 +82,47 @@ class _AccountRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Panel(
-        onTap: () => Navigator.of(context).push<void>(
-          MaterialPageRoute(
-            builder: (_) => Scaffold(
-              appBar: AppBar(title: Text(account.name)),
-              body: WalletView(
-                accountId: account.id,
-                action: (a) => AppButton(
-                  label: 'تسجيل دفعة',
-                  icon: Icons.payments_rounded,
-                  onPressed: () => _recordPayment(context, a),
-                ),
-              ),
+    onTap: () => Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => Scaffold(
+          appBar: AppBar(title: Text(account.name)),
+          body: WalletView(
+            accountId: account.id,
+            action: (a) => AppButton(
+              label: 'تسجيل دفعة',
+              icon: Icons.payments_rounded,
+              onPressed: () => _recordPayment(context, a),
             ),
           ),
         ),
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(account.name, style: AppTypography.titleMedium),
-                  Text('${balanceText(account)} • ${account.orders} طلب', style: AppTypography.bodySmall),
-                ],
-              ),
-            ),
-            Text(
-              money(account.balance.abs()),
-              style: AppTypography.titleLarge.copyWith(color: balanceColor(account)),
-            ),
-          ],
+      ),
+    ),
+    child: Row(
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(account.name, style: AppTypography.titleMedium),
+              Text('${balanceText(account)} • ${account.orders} طلب', style: AppTypography.bodySmall),
+            ],
+          ),
         ),
-      );
+        Text(
+          money(account.balance.abs()),
+          style: AppTypography.titleLarge.copyWith(color: balanceColor(account)),
+        ),
+      ],
+    ),
+  );
 }
 
 Future<void> _recordPayment(BuildContext context, Account account) => showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      builder: (_) => _PaymentSheet(account),
-    );
+  context: context,
+  isScrollControlled: true,
+  showDragHandle: true,
+  builder: (_) => _PaymentSheet(account),
+);
 
 class _PaymentSheet extends StatefulWidget {
   const _PaymentSheet(this.account);
@@ -135,7 +138,9 @@ class _PaymentSheetState extends State<_PaymentSheet> {
   final _accounts = sl<AccountRepository>();
   late final _paymentId = _accounts.newPaymentId();
   late final _amount = TextEditingController(
-    text: widget.account.balance == 0 ? '' : widget.account.balance.abs().toStringAsFixed(2).replaceFirst('.00', ''),
+    text: widget.account.balance == 0
+        ? ''
+        : widget.account.balance.abs().toStringAsFixed(2).replaceFirst('.00', ''),
   );
   final _note = TextEditingController();
   late bool _incoming = widget.account.balance < 0;

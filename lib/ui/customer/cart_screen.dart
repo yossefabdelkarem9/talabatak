@@ -89,13 +89,13 @@ class _CartScreenState extends State<CartScreen> {
 }
 
 Future<void> showCartChanges(BuildContext context, List<String> changes) => showDialog<void>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('تم تحديث السلة', style: AppTypography.headlineSmall),
-        content: Text(changes.map((c) => '• $c').join('\n'), style: AppTypography.bodyMedium),
-        actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('حسنًا'))],
-      ),
-    );
+  context: context,
+  builder: (context) => AlertDialog(
+    title: const Text('تم تحديث السلة', style: AppTypography.headlineSmall),
+    content: Text(changes.map((c) => '• $c').join('\n'), style: AppTypography.bodyMedium),
+    actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('حسنًا'))],
+  ),
+);
 
 class CartTotals extends StatelessWidget {
   const CartTotals(this.cart, {super.key});
@@ -104,19 +104,19 @@ class CartTotals extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          InfoRow('الأصناف', money(cart.subtotal)),
-          InfoRow('التوصيل من ${storesCount(cart.storeCount)}', money(cart.deliveryFee)),
-          const Divider(),
-          InfoRow('الإجمالي', money(cart.total), strong: true),
-          Text(
-            'التوصيل ${money(cart.config.baseDeliveryFee)} حتى ${storesCount(cart.config.storesInBaseFee)}، '
-            'وكل متجر إضافي ${money(cart.config.extraStoreFee)}',
-            style: AppTypography.bodySmall,
-          ),
-        ],
-      );
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      InfoRow('الأصناف', money(cart.subtotal)),
+      InfoRow('التوصيل من ${storesCount(cart.storeCount)}', money(cart.deliveryFee)),
+      const Divider(),
+      InfoRow('الإجمالي', money(cart.total), strong: true),
+      Text(
+        'التوصيل ${money(cart.config.baseDeliveryFee)} حتى ${storesCount(cart.config.storesInBaseFee)}، '
+        'وكل متجر إضافي ${money(cart.config.extraStoreFee)}',
+        style: AppTypography.bodySmall,
+      ),
+    ],
+  );
 }
 
 class _StoreGroup extends StatelessWidget {
@@ -145,6 +145,7 @@ class _StoreGroup extends StatelessWidget {
           for (final line in group.lines) ...[
             const Divider(height: 20),
             Text(line.name, style: AppTypography.titleMedium),
+            if (line.choices.isNotEmpty) Text(line.choices, style: AppTypography.bodySmall),
             if (line.notes.isNotEmpty) Text(line.notes, style: AppTypography.bodySmall),
             Row(
               children: [

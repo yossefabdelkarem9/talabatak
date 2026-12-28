@@ -14,6 +14,7 @@ import '../widgets/common.dart';
 import '../widgets/data_views.dart';
 import '../widgets/feedback.dart';
 import '../widgets/maps.dart';
+import '../widgets/minute_builder.dart';
 
 class AdminOrdersTab extends StatefulWidget {
   const AdminOrdersTab({super.key});
@@ -74,37 +75,40 @@ class _OrderCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Panel(
-        onTap: () => Navigator.of(context).push<void>(
-          MaterialPageRoute(builder: (_) => AdminOrderScreen(orderId: order.id)),
+    onTap: () => Navigator.of(
+      context,
+    ).push<void>(MaterialPageRoute(builder: (_) => AdminOrderScreen(orderId: order.id))),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        TitleRow('طلب ${order.code}', OrderStatusPill(order.status)),
+        Text(
+          '${order.customerName} • ${order.stores.map((s) => s.name).join('، ')}',
+          style: AppTypography.bodyMedium,
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        if (order.active)
+          MinuteBuilder(
+            builder: (_, now) {
+              final delay = order.delayAt(now);
+              return delay == null
+                  ? const SizedBox.shrink()
+                  : Text('⚠ $delay', style: AppTypography.titleSmall.copyWith(color: AppColors.error));
+            },
+          ),
+        Row(
           children: [
-            Row(
-              children: [
-                Expanded(child: Text('طلب ${order.code}', style: AppTypography.titleLarge)),
-                const SizedBox(width: 8),
-                Flexible(child: OrderStatusPill(order.status)),
-              ],
+            Expanded(
+              child: Text(
+                '${dateTime(order.createdAt)} • ${order.driverId == null ? 'بدون سائق' : order.driverName}',
+                style: AppTypography.bodySmall,
+              ),
             ),
-            Text(
-              '${order.customerName} • ${order.stores.map((s) => s.name).join('، ')}',
-              style: AppTypography.bodyMedium,
-            ),
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    '${dateTime(order.createdAt)} • ${order.driverId == null ? 'بدون سائق' : order.driverName}',
-                    style: AppTypography.bodySmall,
-                  ),
-                ),
-                Text(money(order.total), style: AppTypography.titleMedium),
-              ],
-            ),
+            Text(money(order.total), style: AppTypography.titleMedium),
           ],
         ),
-      );
+      ],
+    ),
+  );
 }
 
 class AdminOrderScreen extends StatelessWidget {
@@ -120,7 +124,9 @@ class AdminOrderScreen extends StatelessWidget {
       body: StreamView<Order?>(
         stream: () => orders.watch(orderId),
         builder: (context, order) {
-          if (order == null) return const MessageView(icon: Icons.receipt_long_rounded, title: 'الطلب غير موجود');
+          if (order == null) {
+            return const MessageView(icon: Icons.receipt_long_rounded, title: 'الطلب غير موجود');
+          }
           final untouched = order.stores.every((s) => s.status != StoreStatus.pickedUp);
           return PageWidth(
             child: ListView(
@@ -130,7 +136,12 @@ class AdminOrderScreen extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      InfoRow('طلب ${order.code}', order.status.label, strong: true, color: orderColor(order.status)),
+                      InfoRow(
+                        'طلب ${order.code}',
+                        order.status.label,
+                        strong: true,
+                        color: orderColor(order.status),
+                      ),
                       InfoRow('وقت الطلب', dateTime(order.createdAt)),
                       if (order.cancelReason.isNotEmpty) InfoRow('سبب الإلغاء', order.cancelReason),
                       if (order.note.isNotEmpty) InfoRow('ملاحظة العميل', order.note),
@@ -182,7 +193,11 @@ class AdminOrderScreen extends StatelessWidget {
                       label: 'سحب الطلب من السائق',
                       kind: ButtonKind.outline,
                       onPressed: () async {
-                        if (await confirm(context, title: 'سحب الطلب من ${order.driverName}؟', action: 'سحب')) {
+                        if (await confirm(
+                          context,
+                          title: 'سحب الطلب من ${order.driverName}؟',
+                          action: 'سحب',
+                        )) {
                           await orders.adminUnassign(orderId);
                         }
                       },
@@ -211,30 +226,32 @@ class AdminOrderScreen extends StatelessWidget {
   }
 
   Future<DriverInfo?> _pickDriver(BuildContext context) => showModalBottomSheet<DriverInfo>(
-        context: context,
-        showDragHandle: true,
-        builder: (_) => StreamView<List<DriverInfo>>(
-          stream: sl<AdminRepository>().watchDrivers,
-          builder: (context, all) {
-            final free = all.where((d) => d.isActive && d.activeOrderId == null).toList()
-              ..sort((a, b) => (b.isOnline ? 1 : 0) - (a.isOnline ? 1 : 0));
-            if (free.isEmpty) return const MessageView(icon: Icons.person_off_rounded, title: 'لا يوجد سائق متفرغ');
-            return ListView(
-              children: [
-                for (final d in free)
-                  ListTile(
-                    leading: Icon(
-                      Icons.circle,
-                      size: 14,
-                      color: d.isOnline ? AppColors.success : AppColors.textTertiary,
-                    ),
-                    title: Text(d.name),
-                    subtitle: Text(d.isOnline ? 'متاح الآن' : 'غير متاح'),
-                    onTap: () => Navigator.pop(context, d),
-                  ),
-              ],
-            );
-          },
-        ),
-      );
+    context: context,
+    showDragHandle: true,
+    builder: (_) => StreamView<List<DriverInfo>>(
+      stream: sl<AdminRepository>().watchDrivers,
+      builder: (context, all) {
+        final free = all.where((d) => d.isActive && d.activeOrderId == null).toList()
+          ..sort((a, b) => (b.isOnline ? 1 : 0) - (a.isOnline ? 1 : 0));
+        if (free.isEmpty) {
+          return const MessageView(icon: Icons.person_off_rounded, title: 'لا يوجد سائق متفرغ');
+        }
+        return ListView(
+          children: [
+            for (final d in free)
+              ListTile(
+                leading: Icon(
+                  Icons.circle,
+                  size: 14,
+                  color: d.isOnline ? AppColors.success : AppColors.textTertiary,
+                ),
+                title: Text(d.name),
+                subtitle: Text(d.isOnline ? 'متاح الآن' : 'غير متاح'),
+                onTap: () => Navigator.pop(context, d),
+              ),
+          ],
+        );
+      },
+    ),
+  );
 }

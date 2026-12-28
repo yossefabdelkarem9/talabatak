@@ -26,9 +26,9 @@ class _RoleShellState extends State<RoleShell> {
   final _opened = {0};
 
   void _select(int i) => setState(() {
-        _opened.add(i);
-        _index = i;
-      });
+    _opened.add(i);
+    _index = i;
+  });
 
   @override
   Widget build(BuildContext context) {

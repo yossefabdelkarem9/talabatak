@@ -64,16 +64,22 @@ class Session extends ChangeNotifier {
       return _roleFailed(e);
     }
     if (_repo.current?.uid != authUser.uid) return; // signed out meanwhile
-    _profileSub = _repo.watchProfile(authUser.uid).listen(
+    _profileSub = _repo
+        .watchProfile(authUser.uid)
+        .listen(
           _onProfile,
-          onError: (Object e, StackTrace s) => _set(SessionStatus.failed, error: toAppException(e, s).message),
+          onError: (Object e, StackTrace s) =>
+              _set(SessionStatus.failed, error: toAppException(e, s).message),
         );
   }
 
   void _roleFailed(Object e) {
     final failure = toAppException(e);
     const locked = {'user-disabled', 'user-token-expired', 'user-token-revoked'};
-    _set(locked.contains(failure.code) ? SessionStatus.blocked : SessionStatus.failed, error: failure.message);
+    _set(
+      locked.contains(failure.code) ? SessionStatus.blocked : SessionStatus.failed,
+      error: failure.message,
+    );
   }
 
   Future<void> _onProfile(AppUser? profile) async {

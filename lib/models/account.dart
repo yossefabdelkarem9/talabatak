@@ -18,16 +18,16 @@ class Account {
   });
 
   factory Account.fromMap(String id, Json d) => Account(
-        id: id,
-        type: d.str('type'),
-        name: d.str('name'),
-        earned: d.number('earned'),
-        collected: d.number('collected'),
-        paidOut: d.number('paidOut'),
-        paidIn: d.number('paidIn'),
-        balance: d.number('balance'),
-        orders: d.integer('orders'),
-      );
+    id: id,
+    type: d.str('type'),
+    name: d.str('name'),
+    earned: d.number('earned'),
+    collected: d.number('collected'),
+    paidOut: d.number('paidOut'),
+    paidIn: d.number('paidIn'),
+    balance: d.number('balance'),
+    orders: d.integer('orders'),
+  );
 
   final String id;
   final String type;
@@ -65,17 +65,17 @@ class AccountEntry {
   });
 
   factory AccountEntry.fromMap(String id, Json d) => AccountEntry(
-        id: id,
-        kind: d.str('kind'),
-        code: d.str('code'),
-        earned: d.number('earned'),
-        sales: d.number('sales'),
-        collected: d.number('collected'),
-        amount: d.number('amount'),
-        balanceChange: d.number('balanceChange'),
-        note: d.str('note'),
-        createdAt: d.date('createdAt'),
-      );
+    id: id,
+    kind: d.str('kind'),
+    code: d.str('code'),
+    earned: d.number('earned'),
+    sales: d.number('sales'),
+    collected: d.number('collected'),
+    amount: d.number('amount'),
+    balanceChange: d.number('balanceChange'),
+    note: d.str('note'),
+    createdAt: d.date('createdAt'),
+  );
 
   final String id;
 
@@ -94,11 +94,11 @@ class AccountEntry {
 class DayTotals {
   const DayTotals({this.orders = 0, this.earned = 0, this.collected = 0});
 
-  factory DayTotals.fromMap(Json d) => DayTotals(
-        orders: d.integer('orders'),
-        earned: d.number('earned'),
-        collected: d.number('collected'),
-      );
+  factory DayTotals.fromMap(Json d) =>
+      DayTotals(orders: d.integer('orders'), earned: d.number('earned'), collected: d.number('collected'));
+
+  DayTotals operator +(DayTotals o) =>
+      DayTotals(orders: orders + o.orders, earned: earned + o.earned, collected: collected + o.collected);
 
   final int orders;
   final double earned;

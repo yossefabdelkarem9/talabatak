@@ -13,13 +13,13 @@ class AdminHome extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => RoleShell(
-        tabs: [
-          ShellTab('الطلبات', Icons.receipt_long_rounded, (_) => const AdminOrdersTab()),
-          ShellTab('الأشخاص', Icons.groups_rounded, (_) => const PeopleTab()),
-          ShellTab('الحسابات', Icons.account_balance_wallet_rounded, (_) => const AccountsTab()),
-          ShellTab('الإعدادات', Icons.tune_rounded, (_) => const SettingsTab()),
-          ShellTab('المتابعة', Icons.insights_rounded, (_) => const OverviewTab()),
-          ShellTab('حسابي', Icons.person_rounded, (_) => const AccountView()),
-        ],
-      );
+    tabs: [
+      ShellTab('الطلبات', Icons.receipt_long_rounded, (_) => const AdminOrdersTab()),
+      ShellTab('الأشخاص', Icons.groups_rounded, (_) => const PeopleTab()),
+      ShellTab('الحسابات', Icons.account_balance_wallet_rounded, (_) => const AccountsTab()),
+      ShellTab('الإعدادات', Icons.tune_rounded, (_) => const SettingsTab()),
+      ShellTab('المتابعة', Icons.insights_rounded, (_) => const OverviewTab()),
+      ShellTab('حسابي', Icons.person_rounded, (_) => const AccountView()),
+    ],
+  );
 }

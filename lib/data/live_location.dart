@@ -18,21 +18,16 @@ class LiveLocation {
 
   final FirebaseDatabase _db;
 
-  Stream<DriverPosition?> watch(String orderId) =>
-      _db.ref('tracks/$orderId/pos').onValue.map((event) {
-        final d = asJson(event.snapshot.value);
-        if (d['lat'] is! num || d['lng'] is! num) return null;
-        return DriverPosition(
-          latitude: d.number('lat'),
-          longitude: d.number('lng'),
-          at: DateTime.fromMillisecondsSinceEpoch(d.integer('t')),
-        );
-      });
+  Stream<DriverPosition?> watch(String orderId) => _db.ref('tracks/$orderId/pos').onValue.map((event) {
+    final d = asJson(event.snapshot.value);
+    if (d['lat'] is! num || d['lng'] is! num) return null;
+    return DriverPosition(
+      latitude: d.number('lat'),
+      longitude: d.number('lng'),
+      at: DateTime.fromMillisecondsSinceEpoch(d.integer('t')),
+    );
+  });
 
   Future<void> publish(String orderId, {required double latitude, required double longitude}) =>
-      _db.ref('tracks/$orderId/pos').set({
-        'lat': latitude,
-        'lng': longitude,
-        't': ServerValue.timestamp,
-      });
+      _db.ref('tracks/$orderId/pos').set({'lat': latitude, 'lng': longitude, 't': ServerValue.timestamp});
 }

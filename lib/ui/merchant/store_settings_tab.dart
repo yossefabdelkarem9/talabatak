@@ -10,9 +10,11 @@ import '../../data/image_repository.dart';
 import '../../models/catalog.dart';
 import '../shared/location_field.dart';
 import '../shared/photo_field.dart';
+import '../shared/reviews_screen.dart';
 import '../widgets/app_button.dart';
 import '../widgets/common.dart';
 import '../widgets/feedback.dart';
+import 'hours_field.dart';
 
 /// Everything the owner decides about the store itself.
 class StoreSettingsTab extends StatefulWidget {
@@ -36,6 +38,7 @@ class _StoreSettingsTabState extends State<StoreSettingsTab> {
   late final _minimum = TextEditingController(text: _store.minimumOrder.toStringAsFixed(0));
   late final _minutes = TextEditingController(text: '${_store.minutes}');
   late LatLng _point = LatLng(_store.latitude, _store.longitude);
+  late WorkingHours? _hours = _store.hours;
   late String _logoUrl = _store.logo;
   late String _coverUrl = _store.cover;
   XFile? _logo;
@@ -67,6 +70,7 @@ class _StoreSettingsTabState extends State<StoreSettingsTab> {
       'phone': normalizePhone(_phone.text),
       'minimumOrder': parseNumber(_minimum.text),
       'estimatedDeliveryMinutes': parseNumber(_minutes.text)!.round(),
+      'hours': _hours?.toJson(),
       'latitude': _point.latitude,
       'longitude': _point.longitude,
       'logo': _logoUrl,
@@ -90,6 +94,15 @@ class _StoreSettingsTabState extends State<StoreSettingsTab> {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
+            AppButton(
+              label: widget.store.reviewsCount == 0
+                  ? 'تقييمات العملاء'
+                  : 'تقييمات العملاء • ${widget.store.rating.toStringAsFixed(1)} (${widget.store.reviewsCount})',
+              icon: Icons.star_rounded,
+              kind: ButtonKind.outline,
+              onPressed: () => ReviewsScreen.open(context, widget.store),
+            ),
+            const SizedBox(height: 20),
             const Text('صورة الغلاف', style: AppTypography.titleMedium),
             const SizedBox(height: 8),
             PhotoField(
@@ -168,6 +181,8 @@ class _StoreSettingsTabState extends State<StoreSettingsTab> {
             ),
             gap,
             LocationField(point: _point, onChanged: (p) => setState(() => _point = p)),
+            gap,
+            HoursField(hours: _hours, onChanged: (h) => setState(() => _hours = h)),
             gap,
             AppButton(label: 'حفظ', onPressed: _save),
           ],

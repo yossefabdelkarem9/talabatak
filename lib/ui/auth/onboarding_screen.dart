@@ -19,8 +19,16 @@ class OnboardingScreen extends StatefulWidget {
 
 class _OnboardingScreenState extends State<OnboardingScreen> {
   static const _slides = [
-    (Icons.storefront_rounded, 'كل محلاتك في طلب واحد', 'اطلب من أكثر من مطعم ومحل في نفس الطلب، بتوصيلة واحدة'),
-    (Icons.location_on_rounded, 'تابع طلبك لحظة بلحظة', 'شوف حالة كل متجر، ومكان السائق على الخريطة وهو في الطريق'),
+    (
+      Icons.storefront_rounded,
+      'كل محلاتك في طلب واحد',
+      'اطلب من أكثر من مطعم ومحل في نفس الطلب، بتوصيلة واحدة',
+    ),
+    (
+      Icons.location_on_rounded,
+      'تابع طلبك لحظة بلحظة',
+      'شوف حالة كل متجر، ومكان السائق على الخريطة وهو في الطريق',
+    ),
     (Icons.payments_rounded, 'ادفع عند الاستلام', 'راجع طلبك وادفع نقدًا للسائق عند الباب'),
   ];
 
@@ -65,8 +73,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                               Container(
                                 width: 150,
                                 height: 150,
-                                decoration:
-                                    const BoxDecoration(shape: BoxShape.circle, gradient: AppColors.primaryGradient),
+                                decoration: const BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  gradient: AppColors.primaryGradient,
+                                ),
                                 child: Icon(icon, size: 72, color: Colors.white),
                               ),
                               const SizedBox(height: 40),
@@ -106,7 +116,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   label: last ? 'ابدأ الآن' : 'التالي',
                   onPressed: last
                       ? _finish
-                      : () => _pages.nextPage(duration: const Duration(milliseconds: 250), curve: Curves.easeOut),
+                      : () => _pages.nextPage(
+                          duration: const Duration(milliseconds: 250),
+                          curve: Curves.easeOut,
+                        ),
                 ),
               ),
             ],

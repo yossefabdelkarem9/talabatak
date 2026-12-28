@@ -13,8 +13,10 @@ import '../models/app_user.dart';
 import '../state/address_book.dart';
 import '../state/cart.dart';
 import '../state/driver_tracker.dart';
+import '../state/live_config.dart';
 import '../state/session.dart';
 import 'router.dart';
+import 'shared/update_gate.dart';
 import 'widgets/offline_banner.dart';
 
 class TalabatakApp extends StatefulWidget {
@@ -47,8 +49,14 @@ class _TalabatakAppState extends State<TalabatakApp> {
     final cart = sl<Cart>()..bind(customer);
     sl<AddressBook>().bind(customer);
     _config?.cancel();
-    if (customer != null) {
-      _config = sl<CatalogRepository>().watchConfig().listen((c) => cart.config = c, onError: (_) {});
+    if (uid != null) {
+      _config = sl<CatalogRepository>().watchConfig().listen(
+        (c) {
+          sl<LiveConfig>().value = c;
+          cart.config = c;
+        },
+        onError: (_) {}, // the server checks every rule itself
+      );
     }
     if (uid == null) sl<DriverTracker>().follow(null);
     sl<Push>().bind(
@@ -72,6 +80,7 @@ class _TalabatakAppState extends State<TalabatakApp> {
     return MultiProvider(
       providers: [
         ChangeNotifierProvider.value(value: _session),
+        ChangeNotifierProvider.value(value: sl<LiveConfig>()),
         ChangeNotifierProvider.value(value: sl<Cart>()),
         ChangeNotifierProvider.value(value: sl<AddressBook>()),
         ChangeNotifierProvider.value(value: sl<DriverTracker>()),
@@ -86,7 +95,7 @@ class _TalabatakAppState extends State<TalabatakApp> {
         routerConfig: _router,
         builder: (context, child) => MediaQuery.withClampedTextScaling(
           maxScaleFactor: 1.4,
-          child: OfflineBanner(child: child!),
+          child: UpdateGate(child: OfflineBanner(child: child!)),
         ),
       ),
     );

@@ -61,18 +61,17 @@ Future<String?> askText(
   String initial = '',
   int maxLength = 100,
   List<String> suggestions = const [],
-}) =>
-    showDialog<String>(
-      context: context,
-      builder: (_) => _TextDialog(
-        title: title,
-        label: label,
-        action: action,
-        initial: initial,
-        maxLength: maxLength,
-        suggestions: suggestions,
-      ),
-    );
+}) => showDialog<String>(
+  context: context,
+  builder: (_) => _TextDialog(
+    title: title,
+    label: label,
+    action: action,
+    initial: initial,
+    maxLength: maxLength,
+    suggestions: suggestions,
+  ),
+);
 
 class _TextDialog extends StatefulWidget {
   const _TextDialog({

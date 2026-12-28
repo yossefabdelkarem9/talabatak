@@ -56,9 +56,11 @@ abstract final class LocalServer {
             if (ok && !found.isCompleted) found.complete('$prefix$i');
           }),
       ];
-      unawaited(Future.wait(checks).then((_) {
-        if (!found.isCompleted) found.complete(null);
-      }));
+      unawaited(
+        Future.wait(checks).then((_) {
+          if (!found.isCompleted) found.complete(null);
+        }),
+      );
       final result = await found.future;
       if (result != null) return result;
     }

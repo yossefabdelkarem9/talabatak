@@ -57,7 +57,13 @@ class SettingsTab extends StatelessWidget {
                             onChanged: (v) => tryAction(
                               context,
                               () => catalog.saveCategory(
-                                Category(id: c.id, name: c.name, icon: c.icon, sortOrder: c.sortOrder, isActive: v),
+                                Category(
+                                  id: c.id,
+                                  name: c.name,
+                                  icon: c.icon,
+                                  sortOrder: c.sortOrder,
+                                  isActive: v,
+                                ),
                               ),
                             ),
                           ),
@@ -73,9 +79,9 @@ class SettingsTab extends StatelessWidget {
             label: 'إضافة مدير',
             icon: Icons.admin_panel_settings_rounded,
             kind: ButtonKind.outline,
-            onPressed: () => Navigator.of(context).push<void>(
-              MaterialPageRoute(builder: (_) => const StaffFormScreen(role: Role.admin)),
-            ),
+            onPressed: () => Navigator.of(
+              context,
+            ).push<void>(MaterialPageRoute(builder: (_) => const StaffFormScreen(role: Role.admin))),
           ),
         ],
       ),
@@ -83,10 +89,8 @@ class SettingsTab extends StatelessWidget {
   }
 }
 
-Future<void> _editCategory(BuildContext context, Category? old) => showDialog<void>(
-      context: context,
-      builder: (_) => _CategoryDialog(old),
-    );
+Future<void> _editCategory(BuildContext context, Category? old) =>
+    showDialog<void>(context: context, builder: (_) => _CategoryDialog(old));
 
 class _CategoryDialog extends StatefulWidget {
   const _CategoryDialog(this.old);
@@ -127,38 +131,38 @@ class _CategoryDialogState extends State<_CategoryDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-        title: Text(widget.old == null ? 'قسم جديد' : 'تعديل القسم', style: AppTypography.headlineSmall),
-        content: Form(
-          key: _form,
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextFormField(
-                  controller: _name,
-                  decoration: const InputDecoration(labelText: 'الاسم'),
-                  validator: Validators.text('الاسم', min: 2, max: 30),
-                ),
-                const SizedBox(height: 12),
-                TextFormField(
-                  controller: _icon,
-                  decoration: const InputDecoration(labelText: 'رمز تعبيري (إيموجي)', hintText: '🍔'),
-                  validator: Validators.text('الرمز', max: 8),
-                ),
-                const SizedBox(height: 12),
-                TextFormField(
-                  controller: _order,
-                  keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(labelText: 'الترتيب'),
-                  validator: Validators.amount('الترتيب', max: 999),
-                ),
-                const SizedBox(height: 16),
-                AppButton(label: 'حفظ', onPressed: _save),
-              ],
+    title: Text(widget.old == null ? 'قسم جديد' : 'تعديل القسم', style: AppTypography.headlineSmall),
+    content: Form(
+      key: _form,
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextFormField(
+              controller: _name,
+              decoration: const InputDecoration(labelText: 'الاسم'),
+              validator: Validators.text('الاسم', min: 2, max: 30),
             ),
-          ),
+            const SizedBox(height: 12),
+            TextFormField(
+              controller: _icon,
+              decoration: const InputDecoration(labelText: 'رمز تعبيري (إيموجي)', hintText: '🍔'),
+              validator: Validators.text('الرمز', max: 8),
+            ),
+            const SizedBox(height: 12),
+            TextFormField(
+              controller: _order,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(labelText: 'الترتيب'),
+              validator: Validators.amount('الترتيب', max: 999),
+            ),
+            const SizedBox(height: 16),
+            AppButton(label: 'حفظ', onPressed: _save),
+          ],
         ),
-      );
+      ),
+    ),
+  );
 }
 
 class _ConfigForm extends StatefulWidget {
@@ -182,8 +186,18 @@ class _ConfigFormState extends State<_ConfigForm> {
     'commissionPercent': ('عمولة التطبيق من المتجر %', _text(_c.commissionPercent), 0.0, 100.0),
     'driverSharePercent': ('نصيب السائق من التوصيل %', _text(_c.driverSharePercent), 0.0, 100.0),
     'maxStoresPerOrder': ('أقصى عدد متاجر في الطلب', _text(_c.maxStoresPerOrder), 1.0, 10.0),
-    'maxActiveOrdersPerCustomer': ('أقصى طلبات جارية للعميل', _text(_c.maxActiveOrdersPerCustomer), 1.0, 20.0),
+    'maxActiveOrdersPerCustomer': (
+      'أقصى طلبات جارية للعميل',
+      _text(_c.maxActiveOrdersPerCustomer),
+      1.0,
+      20.0,
+    ),
+    'minBuild': ('أقل نسخة مسموحة من التطبيق (0 = الكل)', _text(_c.minBuild), 0.0, 1000000.0),
   };
+
+  late bool _accepting = _c.acceptingOrders;
+  late final _closed = TextEditingController(text: _c.closedMessage);
+  late final _support = TextEditingController(text: localPhone(_c.supportPhone));
 
   static TextEditingController _text(num n) =>
       TextEditingController(text: n.toString().replaceFirst(RegExp(r'\.0$'), ''));
@@ -193,6 +207,8 @@ class _ConfigFormState extends State<_ConfigForm> {
     for (final f in _fields.values) {
       f.$2.dispose();
     }
+    _closed.dispose();
+    _support.dispose();
     super.dispose();
   }
 
@@ -200,35 +216,64 @@ class _ConfigFormState extends State<_ConfigForm> {
     if (!_form.currentState!.validate()) return;
     await sl<AdminRepository>().saveConfig({
       for (final MapEntry(:key, :value) in _fields.entries) key: parseNumber(value.$2.text),
+      'acceptingOrders': _accepting,
+      'closedMessage': _closed.text.trim(),
+      'supportPhone': normalizePhone(_support.text) ?? '',
     });
-    if (mounted) showMessage(context, 'تم الحفظ. يطبَّق على الطلبات الجديدة.');
+    if (mounted) showMessage(context, 'تم الحفظ. يُطبَّق على الطلبات الجديدة.');
   }
 
   @override
   Widget build(BuildContext context) => Panel(
-        child: Form(
-          key: _form,
-          child: Column(
-            children: [
-              for (final MapEntry(key: name, value: (label, controller, min, max)) in _fields.entries)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 14),
-                  child: TextFormField(
-                    key: Key(name),
-                    controller: controller,
-                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                    decoration: InputDecoration(labelText: label),
-                    validator: Validators.amount('القيمة', min: min, max: max),
-                  ),
-                ),
-              Text(
-                'التغيير يؤثر على كل العملاء والسائقين فورًا.',
-                style: AppTypography.bodySmall.copyWith(color: AppColors.warning),
-              ),
-              const SizedBox(height: 12),
-              AppButton(label: 'حفظ الأسعار', onPressed: _save),
-            ],
+    child: Form(
+      key: _form,
+      child: Column(
+        children: [
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('استقبال الطلبات', style: AppTypography.titleMedium),
+            subtitle: const Text('أوقفه لمنع أي طلب جديد من كل المتاجر'),
+            value: _accepting,
+            onChanged: (v) => setState(() => _accepting = v),
           ),
-        ),
-      );
+          if (!_accepting)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 14),
+              child: TextFormField(
+                controller: _closed,
+                decoration: const InputDecoration(labelText: 'رسالة للعملاء (اختياري)'),
+                validator: Validators.text('الرسالة', min: 0),
+              ),
+            ),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 14),
+            child: TextFormField(
+              controller: _support,
+              textDirection: TextDirection.ltr,
+              keyboardType: TextInputType.phone,
+              decoration: const InputDecoration(labelText: 'رقم خدمة العملاء'),
+              validator: (v) => (v ?? '').trim().isEmpty ? null : Validators.phone(v),
+            ),
+          ),
+          for (final MapEntry(key: name, value: (label, controller, min, max)) in _fields.entries)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 14),
+              child: TextFormField(
+                key: Key(name),
+                controller: controller,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                decoration: InputDecoration(labelText: label),
+                validator: Validators.amount('القيمة', min: min, max: max),
+              ),
+            ),
+          Text(
+            'التغيير يؤثر على كل العملاء والسائقين فورًا.',
+            style: AppTypography.bodySmall.copyWith(color: AppColors.warning),
+          ),
+          const SizedBox(height: 12),
+          AppButton(label: 'حفظ الإعدادات', onPressed: _save),
+        ],
+      ),
+    ),
+  );
 }

@@ -7,6 +7,7 @@ export {
   driverArrived,
   merchantOrderAction,
   pickUpFromStore,
+  rateOrder,
   releaseDelivery,
 } from './orders.js';
 export {
@@ -14,6 +15,7 @@ export {
   adminSaveConfig,
   adminSaveStaff,
   adminSetBlocked,
+  adminUpdateStaff,
   deleteMyAccount,
 } from './people.js';
 export * from './search.js';

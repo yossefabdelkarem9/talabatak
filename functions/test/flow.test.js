@@ -16,7 +16,10 @@ before(async () => {
   for (const d of [driver, driver2]) await updateDoc(doc(d.db, `drivers/${d.uid}`), { isOnline: true });
 });
 
-const line = (merchantId, productId, quantity = 1) => ({ merchantId, productId, quantity });
+const MEDIUM = [{ group: 'الحجم', choice: 'وسط' }]; // required for store2/p1
+const line = (merchantId, productId, quantity = 1, options) => ({
+  merchantId, productId, quantity, options: options ?? (merchantId === 'store2' && productId === 'p1' ? MEDIUM : []),
+});
 const place = async (items, expectedTotal, extra = {}) => {
   const orderId = newId();
   await customer.call('createOrder', { orderId, addressId: 'home', items, expectedTotal, ...extra });
@@ -182,4 +185,87 @@ test('admin changes fees; creates and blocks staff', async () => {
   await admin.call('adminSetBlocked', { uid, blocked: true });
   await assert.rejects(fresh.call('acceptDelivery', { orderId: 'x' }), /موقوف/);
   await assert.rejects(login(email), /disabled/);
+});
+
+/** Takes an order of ready stores all the way to the customer. */
+const deliver = async (id, stores, who = driver) => {
+  for (const s of stores) await act(store[s], id, 'accept');
+  await who.call('acceptDelivery', { orderId: id });
+  for (const s of stores) {
+    await act(store[s], id, 'ready');
+    await who.call('pickUpFromStore', { orderId: id, merchantId: store[s].uid });
+  }
+  await who.call('completeDelivery', { orderId: id });
+};
+
+test('sizes and extras are priced by the server', async () => {
+  const big = [{ group: 'الحجم', choice: 'كبير' }, { group: 'إضافات', choice: 'جبنة زيادة' }];
+  // The same pizza twice with different choices is two lines.
+  const id = await place([line('store2', 'p1', 2, big), line('store2', 'p1', 1)], 165 * 2 + 110 + 15);
+  const { items } = (await customer.read(`orders/${id}`)).stores.store2;
+  assert.deepEqual(items.map((i) => [i.price, i.options]), [[165, ['كبير', 'جبنة زيادة']], [110, ['وسط']]]);
+  await customer.call('cancelOrder', { orderId: id });
+  await assert.rejects(place([line('store2', 'p1', 1, [])], 125), /اختر «الحجم»/);
+  await assert.rejects(place([line('store2', 'p1', 1, big), line('store2', 'p1', 1, [...big].reverse())], 345), /مكرر/);
+  await assert.rejects(place([line('store3', 'p1', 1, big)], 60), /تغيّرت اختيارات/);
+});
+
+test('rating: once, only after delivery; comment stays private', async () => {
+  const id = await place([line('store3', 'p1')], 60);
+  const rate = { orderId: id, stores: { store3: 1, store4: 1 }, driver: 5, comment: 'اللبن وصل متأخر' };
+  await assert.rejects(customer.call('rateOrder', rate), /بعد التسليم/);
+  await deliver(id, ['s3']);
+  const before = await customer.read('merchants/store3');
+  const other = await customer.read('merchants/store4');
+  await assert.rejects(customer.call('rateOrder', { ...rate, stores: { store3: 6 } }), /التقييم/);
+  await assert.rejects(driver.call('rateOrder', rate), /غير موجود/);
+  await customer.call('rateOrder', rate);
+  await assert.rejects(customer.call('rateOrder', rate), /من قبل/);
+  const after = await customer.read('merchants/store3');
+  assert.equal(after.reviewsCount, before.reviewsCount + 1);
+  assert.ok(after.rating < before.rating);
+  assert.equal((await customer.read('merchants/store4')).reviewsCount, other.reviewsCount); // not in the order
+  assert.equal((await store.s3.read(`merchants/store3/reviews/${id}`)).comment, 'اللبن وصل متأخر');
+  await assert.rejects(customer.read(`merchants/store3/reviews/${id}`), /permission/i);
+  assert.equal((await driver.read('drivers/driver1')).rating, 5);
+});
+
+test('last store gives up after the others were picked up: tracking still opens', async () => {
+  const id = await place([line('store2', 'p1'), line('store3', 'p1')], 170);
+  await act(store.s2, id, 'accept');
+  await act(store.s3, id, 'accept');
+  await driver.call('acceptDelivery', { orderId: id });
+  await act(store.s2, id, 'ready');
+  await driver.call('pickUpFromStore', { orderId: id, merchantId: 'store2' });
+  await act(store.s3, id, 'reject', 'خلص');
+  assert.equal((await customer.read(`orders/${id}`)).status, 'onTheWay');
+  await set(ref(driver.rtdb, `tracks/${id}/pos`), { lat: 30, lng: 31, t: serverTimestamp() });
+  await driver.call('completeDelivery', { orderId: id });
+});
+
+test('emergency stop, opening hours and staff corrections', async () => {
+  await admin.call('adminSaveConfig', { acceptingOrders: false, closedMessage: 'إجازة العيد' });
+  await assert.rejects(place([line('store3', 'p1')], 60), /إجازة العيد/);
+  await admin.call('adminSaveConfig', { acceptingOrders: true, closedMessage: '' });
+
+  const shop = doc(store.s3.db, 'merchants/store3');
+  const minutes = new Date().getUTCHours() * 60;
+  const closedNow = { from: (minutes + 360) % 1440, to: (minutes + 420) % 1440, days: [0, 1, 2, 3, 4, 5, 6] };
+  await updateDoc(shop, { hours: closedNow });
+  await assert.rejects(place([line('store3', 'p1')], 60), /مغلق/);
+  await assert.rejects(updateDoc(shop, { hours: { from: -5, to: 9999, days: [] } }), /permission/i);
+  await updateDoc(shop, { hours: null });
+
+  const email = `${newId()}@talabatak.test`;
+  const { uid } = await admin.call('adminSaveStaff', {
+    role: 'driver', name: 'سائق', phone: '01012345678', email, password: 'Old@12345',
+  });
+  await admin.call('adminUpdateStaff', { uid, name: 'اسم جديد', phone: '01112345678', password: 'Test@1234' });
+  const fresh = await login(email);
+  assert.equal((await fresh.read(`drivers/${uid}`)).name, 'اسم جديد');
+  assert.equal((await fresh.read(`accounts/${uid}`)).name, 'اسم جديد');
+  await admin.call('adminUpdateStaff', { uid: 'store3', name: 'صاحب ماركت البيت', phone: '01200000003', categoryIds: ['supermarket', 'sweets'] });
+  assert.deepEqual((await customer.read('merchants/store3')).categoryIds, ['supermarket', 'sweets']);
+  await assert.rejects(admin.call('adminUpdateStaff', { uid: 'customer1', name: 'سس', phone: '01200000003' }), /ليس حساب عمل/);
+  await assert.rejects(store.s3.call('adminUpdateStaff', { uid, name: 'سس', phone: '01200000003' }), /صلاحية/);
 });

@@ -1,10 +1,13 @@
 /// Form validators. Each returns an Arabic message, or null when valid.
 abstract final class Validators {
   /// Accepts 01XXXXXXXXX in Arabic or Western digits, with or without +20.
-  static String? phone(String? value) => normalizePhone(value) == null ? 'أدخل رقم موبايل مصري صحيح (01XXXXXXXXX)' : null;
+  static String? phone(String? value) =>
+      normalizePhone(value) == null ? 'أدخل رقم موبايل مصري صحيح (01XXXXXXXXX)' : null;
 
   static String? email(String? value) =>
-      RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]{2,}$').hasMatch(value?.trim() ?? '') ? null : 'أدخل بريدًا إلكترونيًا صحيحًا';
+      RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]{2,}$').hasMatch(value?.trim() ?? '')
+      ? null
+      : 'أدخل بريدًا إلكترونيًا صحيحًا';
 
   static String? newPassword(String? value) =>
       (value ?? '').length < 8 ? 'كلمة المرور 8 أحرف على الأقل' : null;
@@ -15,26 +18,26 @@ abstract final class Validators {
   }
 
   static String? Function(String?) text(String label, {int min = 1, int max = 200}) => (value) {
-        final length = (value ?? '').trim().length;
-        if (length < min) return '$label مطلوب';
-        return length > max ? '$label طويل جدًا' : null;
-      };
+    final length = (value ?? '').trim().length;
+    if (length < min) return '$label مطلوب';
+    return length > max ? '$label طويل جدًا' : null;
+  };
 
   static String? Function(String?) amount(String label, {double min = 0, double max = 100000}) => (value) {
-        final n = parseNumber(value);
-        if (n == null) return 'أدخل $label';
-        return n < min || n > max ? '$label غير صحيح' : null;
-      };
+    final n = parseNumber(value);
+    if (n == null) return 'أدخل $label';
+    return n < min || n > max ? '$label غير صحيح' : null;
+  };
 }
 
 /// Arabic keyboards type ٠١٢; everything we store uses 0-9.
-String westernDigits(String value) => value.replaceAllMapped(
-      RegExp('[٠-٩۰-۹]'),
-      (m) => ((m[0]!.codeUnitAt(0)) & 0xF).toString(),
-    );
+String westernDigits(String value) =>
+    value.replaceAllMapped(RegExp('[٠-٩۰-۹]'), (m) => ((m[0]!.codeUnitAt(0)) & 0xF).toString());
 
-double? parseNumber(String? value) =>
-    double.tryParse(westernDigits(value ?? '').replaceAll('٫', '.').trim());
+double? parseNumber(String? value) {
+  final n = double.tryParse(westernDigits(value ?? '').replaceAll('٫', '.').trim());
+  return n != null && n.isFinite ? n : null; // "NaN" would parse otherwise
+}
 
 /// Returns +201XXXXXXXXX, or null when it is not an Egyptian mobile number.
 String? normalizePhone(String? value) {

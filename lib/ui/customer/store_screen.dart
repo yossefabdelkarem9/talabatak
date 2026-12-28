@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 
 import '../../core/di.dart';
+import '../../core/format.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_typography.dart';
 import '../../data/catalog_repository.dart';
 import '../../models/catalog.dart';
 import '../widgets/common.dart';
 import '../widgets/data_views.dart';
+import 'favorites_screen.dart';
 import 'widgets/cart_bar.dart';
 import 'widgets/product_widgets.dart';
 import 'widgets/store_card.dart';
@@ -41,11 +43,13 @@ class _Missing extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Column(
-        children: [
-          AppBar(),
-          const Expanded(child: MessageView(icon: Icons.storefront_rounded, title: 'هذا المتجر غير متاح')),
-        ],
-      );
+    children: [
+      AppBar(),
+      const Expanded(
+        child: MessageView(icon: Icons.storefront_rounded, title: 'هذا المتجر غير متاح'),
+      ),
+    ],
+  );
 }
 
 class _StoreMenu extends StatefulWidget {
@@ -73,7 +77,9 @@ class _StoreMenuState extends State<_StoreMenu> {
       for (final s in sections) s: widget.products.where((p) => p.section == s).toList(),
       _other: widget.products.where((p) => !sections.contains(p.section)).toList(),
     }..removeWhere((_, list) => list.isEmpty);
-    final shown = groups.entries.where((g) => _section == null || !groups.containsKey(_section) || g.key == _section);
+    final shown = groups.entries.where(
+      (g) => _section == null || !groups.containsKey(_section) || g.key == _section,
+    );
 
     return CustomScrollView(
       slivers: [
@@ -81,6 +87,7 @@ class _StoreMenuState extends State<_StoreMenu> {
           pinned: true,
           expandedHeight: cover.isEmpty ? null : 200,
           title: Text(name),
+          actions: [FavoriteButton(widget.store.id)],
           flexibleSpace: cover.isEmpty
               ? null
               : FlexibleSpaceBar(
@@ -106,6 +113,16 @@ class _StoreMenuState extends State<_StoreMenu> {
                   if (address.isNotEmpty) Text(address, style: AppTypography.bodySmall),
                   const SizedBox(height: 10),
                   StoreFacts(widget.store),
+                  if (widget.store.hours case final h?)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Text(
+                        h.from == h.to
+                            ? 'مفتوح 24 ساعة'
+                            : 'مواعيد العمل من ${clock(h.from)} إلى ${clock(h.to)}',
+                        style: AppTypography.bodySmall,
+                      ),
+                    ),
                   const SizedBox(height: 12),
                   if (groups.length > 1)
                     Wrap(
@@ -140,7 +157,10 @@ class _StoreMenuState extends State<_StoreMenu> {
             slivers: [
               SliverToBoxAdapter(
                 child: PageWidth(
-                  child: Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: SectionTitle(title)),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: SectionTitle(title),
+                  ),
                 ),
               ),
               SliverList.builder(

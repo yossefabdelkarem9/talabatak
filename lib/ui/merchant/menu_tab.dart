@@ -117,7 +117,13 @@ class _Section extends StatelessWidget {
   final bool editable;
 
   Future<void> _rename(BuildContext context) async {
-    final next = await askText(context, title: 'تعديل القسم', label: 'اسم القسم', initial: name, maxLength: 40);
+    final next = await askText(
+      context,
+      title: 'تعديل القسم',
+      label: 'اسم القسم',
+      initial: name,
+      maxLength: 40,
+    );
     if (next == null || next == name || !context.mounted) return;
     await tryAction(context, () async {
       if (store.sections.contains(next)) throw const AppException('هذا القسم موجود بالفعل.');

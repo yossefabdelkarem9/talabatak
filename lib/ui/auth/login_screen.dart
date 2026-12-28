@@ -117,6 +117,14 @@ class _LoginScreenState extends State<LoginScreen> {
           onPressed: () => setState(() => _registering = !_registering),
           child: Text(_registering ? 'لديك حساب؟ سجّل الدخول' : 'ليس لديك حساب؟ أنشئ حسابًا'),
         ),
+        Text('باستخدامك التطبيق أنت توافق على', style: AppTypography.caption, textAlign: TextAlign.center),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            TextButton(onPressed: () => context.push(Routes.terms), child: const Text('شروط الاستخدام')),
+            TextButton(onPressed: () => context.push(Routes.privacy), child: const Text('سياسة الخصوصية')),
+          ],
+        ),
         if (AppEnv.isLocal)
           Padding(
             padding: const EdgeInsets.only(top: 16),

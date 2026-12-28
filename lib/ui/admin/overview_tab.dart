@@ -5,10 +5,11 @@ import '../../core/format.dart';
 import '../../core/theme/app_typography.dart';
 import '../../data/admin_repository.dart';
 import '../../models/admin.dart';
+import '../shared/period_picker.dart';
 import '../widgets/common.dart';
 import '../widgets/data_views.dart';
 
-/// Today's totals and everything the admins did.
+/// Totals of a period and everything the admins did.
 class OverviewTab extends StatelessWidget {
   const OverviewTab({super.key});
 
@@ -21,18 +22,19 @@ class OverviewTab extends StatelessWidget {
         header: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('اليوم', style: AppTypography.headlineSmall),
-            const SizedBox(height: 8),
-            StreamView<DayStats>(
-              stream: admin.watchToday,
-              builder: (_, s) => Panel(
-                child: Column(
-                  children: [
-                    InfoRow('طلبات تم تسليمها', '${s.orders}'),
-                    InfoRow('مبيعات المتاجر', money(s.sales)),
-                    InfoRow('رسوم التوصيل', money(s.deliveryFees)),
-                    InfoRow('نصيب التطبيق', money(s.platform), strong: true),
-                  ],
+            PeriodPicker(
+              builder: (_, period) => StreamView<DayStats>(
+                id: period,
+                stream: () => admin.watchStats(period.days),
+                builder: (_, s) => Panel(
+                  child: Column(
+                    children: [
+                      InfoRow('طلبات تم تسليمها', '${s.orders}'),
+                      InfoRow('مبيعات المتاجر', money(s.sales)),
+                      InfoRow('رسوم التوصيل', money(s.deliveryFees)),
+                      InfoRow('نصيب التطبيق', money(s.platform), strong: true),
+                    ],
+                  ),
                 ),
               ),
             ),

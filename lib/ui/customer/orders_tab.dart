@@ -69,13 +69,7 @@ class _OrderCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Expanded(child: Text('طلب ${order.code}', style: AppTypography.titleLarge)),
-              const SizedBox(width: 8),
-              Flexible(child: OrderStatusPill(order.status)),
-            ],
-          ),
+          TitleRow('طلب ${order.code}', OrderStatusPill(order.status)),
           const SizedBox(height: 4),
           Text(order.stores.map((s) => s.name).join('، '), style: AppTypography.bodyMedium),
           const SizedBox(height: 4),

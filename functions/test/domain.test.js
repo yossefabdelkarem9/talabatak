@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { DEFAULT_CONFIG, dayKey, deliveryFee, isOpenToDrivers, orderStatus, settle, totals, unitPrice } from '../src/domain.js';
+import { DEFAULT_CONFIG, dayKey, deliveryFee, isOpenToDrivers, orderStatus, settle, totals, unitPrice, cairoClock, isStoreOpen, pickOptions } from '../src/domain.js';
 
 const stores = (...statuses) =>
   Object.fromEntries(statuses.map((status, i) => [`m${i}`, { status, subtotal: 100 }]));
@@ -62,4 +62,45 @@ test('settlement: all balances of a cash order add up to zero', () => {
 test('day key is the calendar day in Egypt', () => {
   assert.equal(dayKey(new Date('2026-12-28T21:30:00Z')), '2026-12-28');
   assert.equal(dayKey(new Date('2026-12-28T22:30:00Z')), '2026-12-29');
+});
+
+test('options: priced by the store, required ones enforced, unknown ones refused', () => {
+  const pizza = {
+    name: 'بيتزا',
+    options: [
+      { name: 'الحجم', required: true, max: 1, choices: [{ name: 'وسط', price: 0 }, { name: 'كبير', price: 35 }] },
+      { name: 'إضافات', required: false, max: 2, choices: [{ name: 'جبنة', price: 20 }, { name: 'زيتون', price: 10.5 }] },
+    ],
+  };
+  const c = (group, choice) => ({ group, choice });
+  assert.deepEqual(pickOptions(pizza, [c('إضافات', 'زيتون'), c('الحجم', 'كبير'), c('إضافات', 'جبنة')]), {
+    price: 65.5, names: ['كبير', 'جبنة', 'زيتون'],
+  });
+  assert.deepEqual(pickOptions({ name: 'س' }, []), { price: 0, names: [] });
+  for (const bad of [
+    [], [c('إضافات', 'جبنة')], [c('الحجم', 'وسط'), c('الحجم', 'كبير')], [c('الحجم', 'صغير')],
+    [c('الحجم', 'وسط'), c('إضافات', 'جبنة'), c('إضافات', 'جبنة')], [c('الحجم', 'وسط'), c('غريب', 'شيء')],
+  ]) assert.throws(() => pickOptions(pizza, bad));
+  const negative = { name: 'س', options: [{ name: 'ع', max: 1, choices: [{ name: 'خصم', price: -50 }] }] };
+  assert.throws(() => pickOptions(negative, [c('ع', 'خصم')]));
+});
+
+test('working hours, including a shift that passes midnight', () => {
+  const at = (h, day, m = 0) => ({ minutes: h * 60 + m, day });
+  assert.equal(isStoreOpen({ isOpen: false }, at(12, 1)), false);
+  assert.equal(isStoreOpen({ isOpen: true }, at(3, 1)), true);
+  const dayShift = { isOpen: true, hours: { from: 600, to: 1320, days: [0, 1, 2, 3, 4] } };
+  assert.equal(isStoreOpen(dayShift, at(10, 1)), true);
+  assert.equal(isStoreOpen(dayShift, at(22, 1)), false);
+  assert.equal(isStoreOpen(dayShift, at(12, 5)), false);
+  const night = { isOpen: true, hours: { from: 1080, to: 120, days: [6] } }; // Saturday 18:00 → 02:00
+  assert.equal(isStoreOpen(night, at(23, 6)), true);
+  assert.equal(isStoreOpen(night, at(1, 0)), true); // early Sunday
+  assert.equal(isStoreOpen(night, at(1, 6)), false); // early Saturday is Friday's shift
+  assert.equal(isStoreOpen(night, at(2, 0)), false);
+});
+
+test('Cairo clock follows summer time', () => {
+  assert.deepEqual(cairoClock(new Date('2026-01-04T22:30:00Z')), { minutes: 30, day: 1 });
+  assert.deepEqual(cairoClock(new Date('2026-07-05T10:00:00Z')), { minutes: 780, day: 0 });
 });

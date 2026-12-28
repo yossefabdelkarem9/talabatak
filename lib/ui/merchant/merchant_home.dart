@@ -56,10 +56,10 @@ class _NoStore extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => const MessageView(
-        icon: Icons.storefront_rounded,
-        title: 'لا يوجد متجر على هذا الحساب',
-        message: 'تواصل مع الإدارة',
-      );
+    icon: Icons.storefront_rounded,
+    title: 'لا يوجد متجر على هذا الحساب',
+    message: 'تواصل مع الإدارة',
+  );
 }
 
 /// Always visible: whether customers can order right now.
@@ -70,16 +70,20 @@ class _OpenSwitch extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Material(
-        color: store.isOpen ? AppColors.successBg : AppColors.errorBg,
-        child: SwitchListTile(
-          dense: true,
-          title: Text(
-            store.isOpen ? 'المتجر مفتوح ويستقبل طلبات' : 'المتجر مغلق ولا يستقبل طلبات',
-            style: AppTypography.titleSmall,
-          ),
-          value: store.isOpen,
-          onChanged: (v) =>
-              tryAction(context, () => sl<CatalogRepository>().updateStore(store.id, {'isOpen': v})),
-        ),
-      );
+    color: store.isOpen ? AppColors.successBg : AppColors.errorBg,
+    child: SwitchListTile(
+      dense: true,
+      title: Text(
+        store.isOpen
+            ? 'المتجر مفتوح ويستقبل طلبات'
+            : store.switchedOn
+            ? 'خارج مواعيد العمل، يفتح تلقائيًا في موعده'
+            : 'المتجر مغلق ولا يستقبل طلبات',
+        style: AppTypography.titleSmall,
+      ),
+      value: store.switchedOn,
+      onChanged: (v) =>
+          tryAction(context, () => sl<CatalogRepository>().updateStore(store.id, {'isOpen': v})),
+    ),
+  );
 }

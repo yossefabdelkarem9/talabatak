@@ -7,16 +7,12 @@ import 'package:talabatak_customer/core/theme/app_typography.dart';
 /// Professional placeholder until a real logo asset is provided —
 /// swap the [logoGlyph] content for an Image.asset without touching callers.
 class TalabatkLogo extends StatelessWidget {
-  const TalabatkLogo({
-    super.key,
-    this.fontSize = 44,
-    this.showLatin = true,
-    this.light = false,
-  });
+  const TalabatkLogo({super.key, this.fontSize = 44, this.showLatin = true, this.light = false});
 
   /// Size of the Arabic wordmark (px height of the text run).
   final double fontSize;
   final bool showLatin;
+
   /// Renders a light-on-bright variant (for light theme headers).
   final bool light;
 
@@ -25,21 +21,11 @@ class TalabatkLogo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final arabic = Text(
-      logoGlyph,
-      style: AppTypography.brandName.copyWith(
-        fontSize: fontSize,
-        height: 1.1,
-      ),
-    );
+    final arabic = Text(logoGlyph, style: AppTypography.brandName.copyWith(fontSize: fontSize, height: 1.1));
 
     final wordmark = ShaderMask(
       shaderCallback: (bounds) => const LinearGradient(
-        colors: [
-          AppColors.orangeAccent,
-          Color(0xFFFFB25A),
-          AppColors.electricBlue,
-        ],
+        colors: [AppColors.orangeAccent, Color(0xFFFFB25A), AppColors.electricBlue],
         begin: Alignment.topRight,
         end: Alignment.bottomLeft,
       ).createShader(bounds),
@@ -73,9 +59,7 @@ class TalabatkLogo extends StatelessWidget {
               fontSize: fontSize * 0.28,
               fontWeight: FontWeight.w600,
               letterSpacing: 6,
-              color: light
-                  ? AppColors.textSecondary
-                  : AppColors.textSecondary,
+              color: light ? AppColors.textSecondary : AppColors.textSecondary,
             ),
           ),
         ],

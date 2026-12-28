@@ -5,8 +5,10 @@ import {
   dayKey,
   isFinished,
   isOpenToDrivers,
+  isStoreOpen,
   money,
   orderStatus,
+  pickOptions,
   settle,
   totals,
   unitPrice,
@@ -66,6 +68,10 @@ const cancelAll = (order) =>
       .map(([merchantId]) => [merchantId, STORE.cancelled]),
   );
 
+/** Opens live tracking for exactly this customer and this driver. */
+const openTracking = (orderId, order) =>
+  track(orderId).set({ customer: order.userId, driver: order.driverId });
+
 async function notifyDrivers(orderId, order) {
   if (!isOpenToDrivers(order.stores, order.driverId) || isFinished(order.status)) return;
   const drivers = await db
@@ -94,16 +100,35 @@ function readLines(raw) {
     const productId = id(line?.productId, 'المنتج');
     const quantity = num(line?.quantity, 'الكمية', { min: 1, max: 50 });
     if (!Number.isInteger(quantity)) fail('الكمية غير صحيحة.', 'invalid-argument');
-    const key = `${merchantId}/${productId}`;
+    const options = readOptions(line?.options);
+    const key = JSON.stringify([merchantId, productId, options.map((o) => [o.group, o.choice]).sort()]);
     if (seen.has(key)) fail('يوجد صنف مكرر في السلة.', 'invalid-argument');
     seen.add(key);
     return {
       merchantId,
       productId,
       quantity,
+      options,
       notes: typeof line.notes === 'string' ? line.notes.trim().slice(0, 200) : '',
     };
   });
+}
+
+function readOptions(raw = []) {
+  if (!Array.isArray(raw) || raw.length > 60) fail('اختيارات الصنف غير صحيحة.', 'invalid-argument');
+  return raw.map((o) => ({
+    group: str(o?.group, 'الاختيار', { max: 40 }),
+    choice: str(o?.choice, 'الاختيار', { max: 40 }),
+  }));
+}
+
+/** Runs a domain rule and passes its message to the app. */
+function check(rule) {
+  try {
+    return rule();
+  } catch (error) {
+    return fail(error.message);
+  }
 }
 
 const fullAddress = (a) =>
@@ -138,6 +163,7 @@ export const createOrder = callable(['customer'], async ({ uid, user, data }) =>
       return { created: false };
     }
     const config = await loadConfig(tx);
+    if (!config.acceptingOrders) fail(config.closedMessage || 'الطلبات متوقفة مؤقتًا. حاول بعد قليل.');
     if (merchantIds.length > config.maxStoresPerOrder) {
       fail(`الحد الأقصى ${config.maxStoresPerOrder} متاجر في الطلب الواحد.`);
     }
@@ -165,7 +191,7 @@ export const createOrder = callable(['customer'], async ({ uid, user, data }) =>
     for (const snap of merchants) {
       const m = snap.data();
       if (!m || !m.isApproved) fail('أحد المتاجر لم يعد متاحًا.');
-      if (!m.isOpen) fail(`${m.storeName} مغلق الآن.`);
+      if (!isStoreOpen(m)) fail(`${m.storeName} مغلق الآن.`);
       stores[snap.id] = {
         name: m.storeName,
         logo: m.logo ?? '',
@@ -181,7 +207,8 @@ export const createOrder = callable(['customer'], async ({ uid, user, data }) =>
     lines.forEach((line, i) => {
       const p = products[i].data();
       if (!p || p.isAvailable === false) fail(`${p?.name ?? 'أحد الأصناف'} غير متاح الآن.`);
-      const price = unitPrice(p);
+      const options = check(() => pickOptions(p, line.options));
+      const price = money(unitPrice(p) + options.price);
       const store = stores[line.merchantId];
       store.items.push({
         productId: line.productId,
@@ -189,6 +216,8 @@ export const createOrder = callable(['customer'], async ({ uid, user, data }) =>
         imageUrl: p.imageUrl ?? '',
         price,
         quantity: line.quantity,
+        options: options.names,
+        selection: line.options, // lets the customer order the same again
         notes: line.notes,
       });
       store.subtotal = money(store.subtotal + price * line.quantity);
@@ -283,6 +312,59 @@ export const cancelOrder = callable(['customer'], async ({ uid, data }) => {
   await notify(order.merchantIds, 'إلغاء طلب', `ألغى العميل الطلب رقم ${order.code}`, { orderId });
 });
 
+/**
+ * Stars for each store and for the driver, once per delivered order. The
+ * comment goes to the store owner and the admin only; customers see averages.
+ */
+export const rateOrder = callable(['customer'], async ({ uid, user, data }) => {
+  const orderId = id(data.orderId);
+  const stars = (value) => {
+    const n = num(value, 'التقييم', { min: 1, max: 5 });
+    if (!Number.isInteger(n)) fail('التقييم غير صحيح.', 'invalid-argument');
+    return n;
+  };
+  const comment = typeof data.comment === 'string' ? data.comment.trim().slice(0, 300) : '';
+  const driverStars = data.driver == null ? null : stars(data.driver);
+
+  await db.runTransaction(async (tx) => {
+    const order = await readOrder(tx, orderId);
+    if (order.userId !== uid) fail('الطلب غير موجود.', 'not-found');
+    if (order.status !== ORDER.delivered) fail('يمكن التقييم بعد التسليم.');
+    if (order.rating) fail('قيّمت هذا الطلب من قبل. شكرًا لك!');
+    const rated = Object.entries(data.stores ?? {})
+      .filter(([m]) => order.stores[m]?.status === STORE.pickedUp)
+      .map(([m, value]) => [m, stars(value)]);
+    if (rated.length === 0 && driverStars === null) fail('اختر عدد النجوم أولًا.', 'invalid-argument');
+
+    const merchants = rated.length
+      ? await tx.getAll(...rated.map(([m]) => db.doc(`merchants/${m}`)))
+      : [];
+    const driverRef = db.doc(`drivers/${order.driverId}`);
+    const driver = driverStars === null ? null : await tx.get(driverRef);
+
+    const average = (snap, value) => {
+      const count = snap.get('reviewsCount') ?? 0;
+      const rating = ((snap.get('rating') ?? 0) * count + value) / (count + 1);
+      return { rating: Math.round(rating * 1000) / 1000, reviewsCount: count + 1 };
+    };
+    rated.forEach(([m, value], i) => {
+      if (!merchants[i].exists) return;
+      tx.update(merchants[i].ref, average(merchants[i], value));
+      tx.set(merchants[i].ref.collection('reviews').doc(orderId), {
+        stars: value,
+        comment,
+        code: order.code,
+        customerName: user.name ?? '',
+        createdAt: now(),
+      });
+    });
+    if (driver?.exists) tx.update(driverRef, average(driver, driverStars));
+    tx.update(orderRef(orderId), {
+      rating: { stores: Object.fromEntries(rated), driver: driverStars, comment },
+    });
+  });
+});
+
 // ─── Merchant ───────────────────────────────────────────────────────────────
 
 const MERCHANT_STEPS = {
@@ -314,6 +396,10 @@ export const merchantOrderAction = callable(['merchant'], async ({ uid, data }) 
     const after = writeStores(tx, orderId, before, { [uid]: step.to }, config, extra);
     return { before, after };
   });
+
+  // The last store still preparing gave up after the rest was picked up: the
+  // driver goes straight to the customer.
+  if (after.status === ORDER.onTheWay) await openTracking(orderId, after);
 
   const name = after.stores[uid].name;
   const message = {
@@ -416,8 +502,7 @@ export const pickUpFromStore = callable(['driver'], async ({ uid, data }) => {
   });
   if (!order) return;
   if (order.status === ORDER.onTheWay) {
-    // Opens live tracking for exactly this customer and this driver.
-    await track(orderId).set({ customer: order.userId, driver: uid });
+    await openTracking(orderId, order);
     await notify([order.userId], `طلب ${order.code}`, 'السائق في الطريق إليك', { orderId });
   }
 });

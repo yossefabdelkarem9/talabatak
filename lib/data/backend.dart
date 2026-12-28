@@ -12,11 +12,11 @@ class Backend {
   final FirebaseFunctions _functions;
 
   Future<Json> call(String name, [Json data = const {}]) => guard(() async {
-        final result = await _functions
-            .httpsCallable(name, options: HttpsCallableOptions(timeout: const Duration(seconds: 30)))
-            .call<Object?>(data);
-        return asJson(result.data);
-      });
+    final result = await _functions
+        .httpsCallable(name, options: HttpsCallableOptions(timeout: const Duration(seconds: 30)))
+        .call<Object?>(data);
+    return asJson(result.data);
+  });
 }
 
 /// A new random document id, generated on the phone.
@@ -24,9 +24,9 @@ String newId(FirebaseFirestore db) => db.collection('_').doc().id;
 
 extension DocStream on DocumentReference<Json> {
   Stream<T?> watch<T>(T Function(String id, Json data) parse) => snapshots().map((s) {
-        final data = s.data();
-        return data == null ? null : parse(s.id, data);
-      });
+    final data = s.data();
+    return data == null ? null : parse(s.id, data);
+  });
 }
 
 extension QueryRead on Query<Json> {
@@ -47,11 +47,11 @@ class Pager<T> {
   bool hasMore = true;
 
   Future<List<T>> next() => guard(() async {
-        var query = _query.limit(pageSize);
-        if (_last != null) query = query.startAfterDocument(_last!);
-        final snap = await query.get();
-        if (snap.docs.isNotEmpty) _last = snap.docs.last;
-        hasMore = snap.docs.length == pageSize;
-        return [for (final d in snap.docs) _parse(d.id, d.data())];
-      });
+    var query = _query.limit(pageSize);
+    if (_last != null) query = query.startAfterDocument(_last!);
+    final snap = await query.get();
+    if (snap.docs.isNotEmpty) _last = snap.docs.last;
+    hasMore = snap.docs.length == pageSize;
+    return [for (final d in snap.docs) _parse(d.id, d.data())];
+  });
 }

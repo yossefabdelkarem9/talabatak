@@ -37,7 +37,8 @@ service cloud.firestore {
       function validProfile() {
         let d = request.resource.data;
         return text(d, 'name', 50) && text(d, 'phone', 20) && text(d, 'email', 120)
-          && text(d, 'photoUrl', 1000) && text(d, 'fcmToken', 1000);
+          && text(d, 'photoUrl', 1000) && text(d, 'fcmToken', 1000)
+          && (!('favorites' in d) || (d.favorites is list && d.favorites.size() <= 100));
       }
       allow read: if owns(id) || isAdmin();
       allow create: if owns(id) && validProfile()
@@ -48,7 +49,7 @@ service cloud.firestore {
           'role', 'isActive', 'isBlocked', 'createdAt', 'updatedAt', 'lastLogin', 'fcmToken']);
       allow update: if owns(id) && validProfile()
         && changed().hasOnly(['name', 'phone', 'email', 'photoUrl', 'fcmToken',
-          'updatedAt', 'lastLogin']);
+          'favorites', 'updatedAt', 'lastLogin']);
 
       match /addresses/{addressId} {
         allow read, delete: if owns(id);
@@ -68,11 +69,20 @@ service cloud.firestore {
     }
 
     match /merchants/{id} {
+      // Minutes since midnight and week days; null = only the open switch.
+      function validHours() {
+        let h = request.resource.data.get('hours', null);
+        return h == null || (h.keys().hasOnly(['from', 'to', 'days'])
+          && h.from is int && h.from >= 0 && h.from < 1440
+          && h.to is int && h.to >= 0 && h.to < 1440
+          && h.days is list && h.days.size() > 0 && h.days.size() <= 7);
+      }
       allow read: if signedIn() && (resource.data.isApproved == true || owns(id) || isAdmin());
       allow update: if owns(id) && role() == 'merchant'
         && changed().hasOnly(['storeName', 'description', 'logo', 'coverImage', 'sections',
           'minimumOrder', 'estimatedDeliveryMinutes', 'isOpen', 'address', 'latitude',
-          'longitude', 'phone', 'updatedAt'])
+          'longitude', 'phone', 'hours', 'updatedAt'])
+        && validHours()
         && text(request.resource.data, 'storeName', 60)
         && request.resource.data.storeName.size() >= 2
         && text(request.resource.data, 'description', 500)
@@ -85,11 +95,18 @@ service cloud.firestore {
         && request.resource.data.sections is list
         && request.resource.data.sections.size() <= 40;
 
+      // Comments are for the owner and the admin; customers see the average.
+      match /reviews/{orderId} {
+        allow read: if owns(id) || isAdmin();
+      }
+
       match /products/{productId} {
         function validProduct() {
           let d = request.resource.data;
           return d.keys().hasOnly(['name', 'description', 'price', 'discountPrice', 'section',
-              'imageUrl', 'isAvailable', 'sortOrder', 'createdAt', 'updatedAt'])
+              'imageUrl', 'isAvailable', 'sortOrder', 'options', 'createdAt', 'updatedAt'])
+            // Their content is checked by the server when somebody orders.
+            && (!('options' in d) || (d.options is list && d.options.size() <= 8))
             && d.name is string && d.name.size() > 0 && d.name.size() <= 80
             && text(d, 'description', 500) && text(d, 'section', 40) && text(d, 'imageUrl', 1000)
             && d.price is number && d.price > 0 && d.price <= 100000

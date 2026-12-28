@@ -8,6 +8,7 @@ import '../../data/account_repository.dart';
 import '../../models/account.dart';
 import '../widgets/common.dart';
 import '../widgets/data_views.dart';
+import 'period_picker.dart';
 
 /// Balance and statement of a driver or a store. The owner and the admin see
 /// exactly the same numbers.
@@ -41,7 +42,7 @@ class WalletView extends StatelessWidget {
                 _Balance(account),
                 if (action != null) ...[const SizedBox(height: 12), action!(account)],
                 const SizedBox(height: 12),
-                _Today(account),
+                _Report(account),
                 const SectionTitle('كشف الحساب'),
               ],
             ),
@@ -58,14 +59,14 @@ class WalletView extends StatelessWidget {
 String balanceText(Account a) => a.balance == 0
     ? 'الحساب متساوٍ'
     : a.balance > 0
-        ? 'مستحق له من الإدارة'
-        : 'مطلوب منه للإدارة';
+    ? 'مستحق له من الإدارة'
+    : 'مطلوب منه للإدارة';
 
 Color balanceColor(Account a) => a.balance == 0
     ? AppColors.textSecondary
     : a.balance > 0
-        ? AppColors.success
-        : AppColors.orangeAccent;
+    ? AppColors.success
+    : AppColors.orangeAccent;
 
 class _Balance extends StatelessWidget {
   const _Balance(this.account);
@@ -93,26 +94,27 @@ class _Balance extends StatelessWidget {
   }
 }
 
-class _Today extends StatelessWidget {
-  const _Today(this.account);
+class _Report extends StatelessWidget {
+  const _Report(this.account);
 
   final Account account;
 
   @override
-  Widget build(BuildContext context) => StreamView<DayTotals>(
-        id: account.id,
-        stream: () => sl<AccountRepository>().watchToday(account.id),
-        loading: const SizedBox.shrink(),
-        builder: (_, day) => Panel(
-          child: Column(
-            children: [
-              InfoRow('طلبات اليوم', '${day.orders}'),
-              InfoRow(account.isDriver ? 'أرباح اليوم' : 'صافي اليوم', money(day.earned)),
-              if (account.isDriver) InfoRow('نقدية اليوم', money(day.collected)),
-            ],
-          ),
+  Widget build(BuildContext context) => PeriodPicker(
+    builder: (_, period) => StreamView<DayTotals>(
+      id: (account.id, period),
+      stream: () => sl<AccountRepository>().watchDays(account.id, period.days),
+      builder: (_, t) => Panel(
+        child: Column(
+          children: [
+            InfoRow('طلبات', '${t.orders}'),
+            InfoRow(account.isDriver ? 'أرباح التوصيل' : 'صافي المبيعات', money(t.earned)),
+            if (account.isDriver) InfoRow('نقدية محصّلة', money(t.collected)),
+          ],
         ),
-      );
+      ),
+    ),
+  );
 }
 
 class _EntryRow extends StatelessWidget {
@@ -128,9 +130,9 @@ class _EntryRow extends StatelessWidget {
       'paidIn' => ('دفع للإدارة', e.note),
       'paidOut' => ('استلم من الإدارة', e.note),
       _ => (
-          'طلب ${e.code}',
-          isDriver ? 'أرباح ${money(e.earned)} • حصّل ${money(e.collected)}' : 'مبيعات ${money(e.sales)}',
-        ),
+        'طلب ${e.code}',
+        isDriver ? 'أرباح ${money(e.earned)} • حصّل ${money(e.collected)}' : 'مبيعات ${money(e.sales)}',
+      ),
     };
     final positive = e.balanceChange >= 0;
     return Panel(
@@ -149,7 +151,9 @@ class _EntryRow extends StatelessWidget {
           ),
           Text(
             '${positive ? '+' : '−'} ${money(e.balanceChange.abs())}',
-            style: AppTypography.titleMedium.copyWith(color: positive ? AppColors.success : AppColors.orangeAccent),
+            style: AppTypography.titleMedium.copyWith(
+              color: positive ? AppColors.success : AppColors.orangeAccent,
+            ),
           ),
         ],
       ),

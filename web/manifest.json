@@ -1,11 +1,11 @@
 {
-    "name": "talabatk",
-    "short_name": "talabatk",
+    "name": "طلباتك",
+    "short_name": "طلباتك",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#050B14",
+    "theme_color": "#050B14",
+    "description": "اطلب من كل المطاعم والمحلات في توصيلة واحدة",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

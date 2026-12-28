@@ -20,7 +20,10 @@ class SearchIndex {
     final stores = d.child('stores');
     return SearchIndex({
       for (final id in stores.keys)
-        id: (name: stores.child(id).str('name'), products: stores.child(id).child('products').values.whereType<String>().toList()),
+        id: (
+          name: stores.child(id).str('name'),
+          products: stores.child(id).child('products').values.whereType<String>().toList(),
+        ),
     });
   }
 

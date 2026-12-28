@@ -8,6 +8,7 @@ import '../data/catalog_repository.dart';
 import '../models/app_config.dart';
 import '../models/cart.dart';
 import '../models/catalog.dart';
+import '../models/order.dart';
 import '../models/parse.dart';
 
 /// The customer's cart, saved on the phone separately for each account.
@@ -52,31 +53,65 @@ class Cart extends ChangeNotifier {
       _lines.where((l) => l.storeId == storeId && l.productId == productId).fold(0, (s, l) => s + l.quantity);
 
   /// Adds to the cart. Returns an Arabic message when it is not possible.
-  String? add(Store store, Product product, {int quantity = 1, String notes = ''}) {
+  String? add(
+    Store store,
+    Product product, {
+    int quantity = 1,
+    String notes = '',
+    List<Selection> selection = const [],
+  }) {
     if (!store.isOpen) return '${store.name} مغلق الآن';
     if (!product.isAvailable) return '${product.name} غير متاح الآن';
-    final i = _lines.indexWhere((l) => l.storeId == store.id && l.productId == product.id);
+    if (product.optionsPrice(selection) == null) return 'اختر المطلوب من اختيارات ${product.name}';
+    CartLine line(int quantity, String notes) =>
+        CartLine.of(store, product, quantity: quantity, notes: notes, selection: selection);
+    final fresh = line(quantity, notes);
+    final i = _lines.indexWhere((l) => l.key == fresh.key);
     if (i < 0) {
       final isNewStore = _lines.every((l) => l.storeId != store.id);
       if (isNewStore && storeCount >= _config.maxStoresPerOrder) {
         return 'الحد الأقصى ${storesCount(_config.maxStoresPerOrder)} في الطلب الواحد';
       }
-      _lines = [..._lines, CartLine.of(store, product, quantity: quantity, notes: notes)];
+      _lines = [..._lines, fresh];
     } else {
       final total = _lines[i].quantity + quantity;
       if (total > CartLine.maxQuantity) return 'الحد الأقصى ${CartLine.maxQuantity} من الصنف الواحد';
-      _lines = [..._lines]..[i] =
-          CartLine.of(store, product, quantity: total, notes: notes.isEmpty ? _lines[i].notes : notes);
+      _lines = [..._lines]..[i] = line(total, notes.isEmpty ? _lines[i].notes : notes);
     }
     _save();
     return null;
+  }
+
+  /// Puts a past order back in the cart at today's prices. Returns what could
+  /// not be added, in Arabic.
+  Future<List<String>> addAgain(Order order) async {
+    final problems = <String>{};
+    for (final part in order.stores) {
+      final store = await _catalog.readStore(part.id);
+      if (store == null || !store.isOpen) {
+        problems.add('${part.name} مغلق الآن');
+        continue;
+      }
+      final products = await _catalog.readProducts(part.id, part.items.map((i) => i.productId));
+      for (final item in part.items) {
+        final product = products[item.productId];
+        final problem = product == null
+            ? '${item.name} لم يعد متاحًا'
+            : add(store, product, quantity: item.quantity, notes: item.notes, selection: item.selection);
+        if (problem != null) problems.add(problem);
+      }
+    }
+    return problems.toList();
   }
 
   /// Zero removes the line.
   void setQuantity(String key, int quantity) {
     _lines = quantity <= 0
         ? _lines.where((l) => l.key != key).toList()
-        : [for (final l in _lines) l.key == key ? l.copyWith(quantity: quantity.clamp(1, CartLine.maxQuantity)) : l];
+        : [
+            for (final l in _lines)
+              l.key == key ? l.copyWith(quantity: quantity.clamp(1, CartLine.maxQuantity)) : l,
+          ];
     _save();
   }
 
@@ -104,8 +139,20 @@ class Cart extends ChangeNotifier {
               fresh[line.key] = null;
               continue;
             }
-            if (p.unitPrice != line.price) changes.add('سعر ${p.name} أصبح ${money(p.unitPrice)}');
-            fresh[line.key] = CartLine.of(store, p, quantity: line.quantity, notes: line.notes);
+            if (p.optionsPrice(line.selection) == null) {
+              changes.add('تغيّرت اختيارات ${line.name}. أضفه من جديد');
+              fresh[line.key] = null;
+              continue;
+            }
+            final now = CartLine.of(
+              store,
+              p,
+              quantity: line.quantity,
+              notes: line.notes,
+              selection: line.selection,
+            );
+            if (now.price != line.price) changes.add('سعر ${p.name} أصبح ${money(now.price)}');
+            fresh[line.key] = now;
           }
         }(),
     ]);

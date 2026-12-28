@@ -22,7 +22,10 @@ class PriceText extends StatelessWidget {
       spacing: 8,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        Text(money(product.unitPrice), style: AppTypography.titleMedium.copyWith(color: AppColors.orangeAccent)),
+        Text(
+          money(product.unitPrice),
+          style: AppTypography.titleMedium.copyWith(color: AppColors.orangeAccent),
+        ),
         if (product.hasOffer)
           Text(
             money(product.price),
@@ -106,7 +109,9 @@ class ProductTile extends StatelessWidget {
                 AppImage(product.imageUrl, width: 84, height: 84, fallback: Icons.fastfood_rounded),
                 if (canOrder)
                   TextButton.icon(
-                    onPressed: () => addToCart(context, store, product),
+                    onPressed: () => product.needsChoice
+                        ? showProduct(context, store, product)
+                        : addToCart(context, store, product),
                     icon: const Icon(Icons.add_shopping_cart_rounded, size: 18),
                     label: Text(inCart == 0 ? 'أضف' : 'أضف ($inCart)'),
                   ),
@@ -119,19 +124,32 @@ class ProductTile extends StatelessWidget {
   }
 }
 
-bool addToCart(BuildContext context, Store store, Product product, {int quantity = 1, String notes = ''}) {
-  final problem = context.read<Cart>().add(store, product, quantity: quantity, notes: notes);
+bool addToCart(
+  BuildContext context,
+  Store store,
+  Product product, {
+  int quantity = 1,
+  String notes = '',
+  List<Selection> selection = const [],
+}) {
+  final problem = context.read<Cart>().add(
+    store,
+    product,
+    quantity: quantity,
+    notes: notes,
+    selection: selection,
+  );
   if (problem != null) showMessage(context, problem, isError: true);
   return problem == null;
 }
 
 Future<void> showProduct(BuildContext context, Store store, Product product) => showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      showDragHandle: true,
-      builder: (_) => _ProductSheet(store: store, product: product),
-    );
+  context: context,
+  isScrollControlled: true,
+  useSafeArea: true,
+  showDragHandle: true,
+  builder: (_) => _ProductSheet(store: store, product: product),
+);
 
 class _ProductSheet extends StatefulWidget {
   const _ProductSheet({required this.store, required this.product});
@@ -147,6 +165,27 @@ class _ProductSheetState extends State<_ProductSheet> {
   final _notes = TextEditingController();
   int _quantity = 1;
 
+  /// A required single choice starts on its first answer.
+  late List<Selection> _selection = [
+    for (final g in widget.product.options)
+      if (g.required && g.max == 1 && g.choices.isNotEmpty) (group: g.name, choice: g.choices.first.name),
+  ];
+
+  void _toggle(OptionGroup group, OptionChoice choice) {
+    final Selection answer = (group: group.name, choice: choice.name);
+    final others = _selection.where((s) => s.group != group.name);
+    final mine = _selection.where((s) => s.group == group.name).toList();
+    setState(() {
+      if (group.max == 1) {
+        _selection = [...others, if (group.required || !mine.contains(answer)) answer];
+      } else if (mine.remove(answer)) {
+        _selection = [...others, ...mine];
+      } else if (mine.length < group.max) {
+        _selection = [...others, ...mine, answer];
+      }
+    });
+  }
+
   @override
   void dispose() {
     _notes.dispose();
@@ -159,8 +198,9 @@ class _ProductSheetState extends State<_ProductSheet> {
     final reason = !widget.store.isOpen
         ? 'المتجر مغلق الآن'
         : p.isAvailable
-            ? null
-            : 'غير متاح الآن';
+        ? null
+        : 'غير متاح الآن';
+    final extras = p.optionsPrice(_selection);
     return SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(20, 0, 20, 20 + MediaQuery.viewInsetsOf(context).bottom),
       child: Column(
@@ -177,11 +217,15 @@ class _ProductSheetState extends State<_ProductSheet> {
           ],
           const SizedBox(height: 8),
           PriceText(p),
+          for (final g in p.options) _options(g),
           const SizedBox(height: 16),
           TextField(
             controller: _notes,
             maxLength: 200,
-            decoration: const InputDecoration(labelText: 'ملاحظات للمتجر (اختياري)', hintText: 'مثال: بدون بصل'),
+            decoration: const InputDecoration(
+              labelText: 'ملاحظات للمتجر (اختياري)',
+              hintText: 'مثال: بدون بصل',
+            ),
           ),
           Row(
             children: [
@@ -189,8 +233,12 @@ class _ProductSheetState extends State<_ProductSheet> {
               const SizedBox(width: 12),
               Expanded(
                 child: AppButton(
-                  label: reason ?? 'أضف • ${money(p.unitPrice * _quantity)}',
-                  onPressed: reason != null
+                  label:
+                      reason ??
+                      (extras == null
+                          ? 'أكمل الاختيارات'
+                          : 'أضف • ${money((p.unitPrice + extras) * _quantity)}'),
+                  onPressed: reason != null || extras == null
                       ? null
                       : () async {
                           final ok = addToCart(
@@ -199,6 +247,7 @@ class _ProductSheetState extends State<_ProductSheet> {
                             p,
                             quantity: _quantity,
                             notes: _notes.text.trim(),
+                            selection: _selection,
                           );
                           if (ok) Navigator.pop(context);
                         },
@@ -210,4 +259,33 @@ class _ProductSheetState extends State<_ProductSheet> {
       ),
     );
   }
+
+  Widget _options(OptionGroup group) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      SectionTitle(
+        group.name,
+        trailing: Pill(
+          group.required
+              ? 'مطلوب'
+              : group.max > 1
+              ? 'حتى ${group.max}'
+              : 'اختياري',
+          color: group.required ? AppColors.warning : AppColors.textSecondary,
+        ),
+      ),
+      Wrap(
+        spacing: 8,
+        runSpacing: 4,
+        children: [
+          for (final c in group.choices)
+            ChoiceChip(
+              label: Text(c.price > 0 ? '${c.name} +${money(c.price)}' : c.name),
+              selected: _selection.contains((group: group.name, choice: c.name)),
+              onSelected: (_) => _toggle(group, c),
+            ),
+        ],
+      ),
+    ],
+  );
 }

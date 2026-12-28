@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
 
@@ -9,19 +10,32 @@ import '../../core/theme/app_typography.dart';
 import '../../data/live_location.dart';
 import '../../data/order_repository.dart';
 import '../../models/order.dart';
+import '../../state/cart.dart';
 import '../../state/session.dart';
+import '../router.dart';
 import '../shared/order_widgets.dart';
+import '../shared/support_panel.dart';
 import '../widgets/app_button.dart';
 import '../widgets/common.dart';
 import '../widgets/data_views.dart';
 import '../widgets/feedback.dart';
 import '../widgets/maps.dart';
+import 'cart_screen.dart';
+import 'widgets/rate_order.dart';
 
 /// Live tracking of one order, for the customer who made it.
 class OrderScreen extends StatelessWidget {
   const OrderScreen({super.key, required this.orderId});
 
   final String orderId;
+
+  Future<void> _orderAgain(BuildContext context, Order order) async {
+    final cart = context.read<Cart>();
+    final problems = await cart.addAgain(order);
+    if (!context.mounted) return;
+    if (problems.isNotEmpty) await showCartChanges(context, problems);
+    if (context.mounted && !cart.isEmpty) await context.push(Routes.cart);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -53,12 +67,22 @@ class OrderScreen extends StatelessWidget {
                     ),
                   ),
                 ],
+                if (order.canRate) ...[const SizedBox(height: 12), RateOrderPanel(order)],
                 const SectionTitle('المتاجر'),
                 for (final s in order.stores)
                   Padding(padding: const EdgeInsets.only(bottom: 12), child: OrderStorePanel(s)),
                 if (order.note.isNotEmpty) Panel(child: InfoRow('ملاحظتك', order.note)),
                 const SizedBox(height: 12),
                 Panel(child: OrderTotals(order)),
+                if (!order.active) ...[
+                  const SizedBox(height: 16),
+                  AppButton(
+                    label: 'اطلب مرة أخرى',
+                    icon: Icons.replay_rounded,
+                    onPressed: () => _orderAgain(context, order),
+                  ),
+                ],
+                const SupportPanel(),
                 if (order.canCancel) ...[
                   const SizedBox(height: 16),
                   AppButton(
@@ -115,7 +139,8 @@ class _Status extends StatelessWidget {
             order.status.label,
             style: AppTypography.headlineLarge.copyWith(color: orderColor(order.status)),
           ),
-          if (order.cancelReason.isNotEmpty) Text('السبب: ${order.cancelReason}', style: AppTypography.bodyMedium),
+          if (order.cancelReason.isNotEmpty)
+            Text('السبب: ${order.cancelReason}', style: AppTypography.bodyMedium),
           if (!order.status.isFailed) ...[
             const SizedBox(height: 12),
             for (final (status, label) in _steps) _step(status, label),
@@ -133,10 +158,17 @@ class _Status extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 5),
       child: Row(
         children: [
-          Icon(done ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded, size: 20, color: color),
+          Icon(
+            done ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded,
+            size: 20,
+            color: color,
+          ),
           const SizedBox(width: 12),
           Expanded(
-            child: Text(label, style: AppTypography.bodyMedium.copyWith(color: done ? null : AppColors.textTertiary)),
+            child: Text(
+              label,
+              style: AppTypography.bodyMedium.copyWith(color: done ? null : AppColors.textTertiary),
+            ),
           ),
           if (done && at != null) Text(time(at), style: AppTypography.bodySmall),
         ],
@@ -171,7 +203,12 @@ class _LiveMap extends StatelessWidget {
                   if (home != null)
                     MapPoint(home, Icons.home_rounded, color: AppColors.success, label: 'عنوانك'),
                   if (car != null)
-                    MapPoint(car, Icons.delivery_dining_rounded, color: AppColors.orangeAccentDark, label: 'السائق'),
+                    MapPoint(
+                      car,
+                      Icons.delivery_dining_rounded,
+                      color: AppColors.orangeAccentDark,
+                      label: 'السائق',
+                    ),
                 ],
               ),
               const SizedBox(height: 8),
@@ -179,7 +216,7 @@ class _LiveMap extends StatelessWidget {
                 driver == null
                     ? 'بانتظار إشارة موقع السائق…'
                     : '${home == null ? '' : 'السائق على بعد ${distance(metresBetween(home, car!))} تقريبًا • '}'
-                        'آخر تحديث ${time(driver.at)}',
+                          'آخر تحديث ${time(driver.at)}',
                 style: AppTypography.bodySmall,
               ),
             ],

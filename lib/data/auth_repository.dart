@@ -42,51 +42,69 @@ class AuthRepository {
 
   /// Creates the profile document on the first sign-in.
   Future<void> createProfile() => guard(() async {
-        final user = _auth.currentUser!;
-        final ref = _user(user.uid);
-        if ((await ref.get()).exists) return;
-        await ref.set({
-          'uid': user.uid,
-          'name': user.displayName ?? '',
-          'phone': user.phoneNumber ?? '',
-          'email': user.email ?? '',
-          'photoUrl': '',
-          'role': Role.customer.name,
-          'isActive': true,
-          'isBlocked': false,
-          'createdAt': FieldValue.serverTimestamp(),
-          'updatedAt': FieldValue.serverTimestamp(),
-        });
-      });
+    final user = _auth.currentUser!;
+    final ref = _user(user.uid);
+    if ((await ref.get()).exists) return;
+    await ref.set({
+      'uid': user.uid,
+      'name': user.displayName ?? '',
+      'phone': user.phoneNumber ?? '',
+      'email': user.email ?? '',
+      'photoUrl': '',
+      'role': Role.customer.name,
+      'isActive': true,
+      'isBlocked': false,
+      'createdAt': FieldValue.serverTimestamp(),
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
+  });
 
   Future<void> updateProfile({String? name, String? phone, String? photoUrl}) => guard(
-        () => _user(_auth.currentUser!.uid).update({
-          'name': ?name?.trim(),
-          'phone': ?phone,
-          'photoUrl': ?photoUrl,
-          'updatedAt': FieldValue.serverTimestamp(),
-        }),
-      );
+    () => _user(_auth.currentUser!.uid).update({
+      'name': ?name?.trim(),
+      'phone': ?phone,
+      'photoUrl': ?photoUrl,
+      'updatedAt': FieldValue.serverTimestamp(),
+    }),
+  );
+
+  Future<void> setFavorite(String storeId, bool on) => guard(
+    () => _user(_auth.currentUser!.uid).update({
+      'favorites': on ? FieldValue.arrayUnion([storeId]) : FieldValue.arrayRemove([storeId]),
+    }),
+  );
+
+  /// Accounts made by phone number have no password.
+  bool get hasPassword =>
+      _auth.currentUser?.providerData.any((p) => p.providerId == EmailAuthProvider.PROVIDER_ID) ?? false;
+
+  Future<void> changePassword(String current, String next) => guard(() async {
+    final user = _auth.currentUser!;
+    await user.reauthenticateWithCredential(
+      EmailAuthProvider.credential(email: user.email!, password: current),
+    );
+    await user.updatePassword(next);
+  });
 
   Future<void> signIn(String email, String password) =>
       guard(() => _auth.signInWithEmailAndPassword(email: email.trim(), password: password));
 
   Future<void> register(String email, String password) => guard(() async {
-        await _auth.createUserWithEmailAndPassword(email: email.trim(), password: password);
-      });
+    await _auth.createUserWithEmailAndPassword(email: email.trim(), password: password);
+  });
 
   Future<void> sendEmailVerification() => guard(() => _auth.currentUser!.sendEmailVerification());
 
   /// Asks the server whether the email link was opened.
   Future<bool> reloadEmailVerified() => guard(() async {
-        await _auth.currentUser?.reload();
-        return _auth.currentUser?.emailVerified ?? false;
-      });
+    await _auth.currentUser?.reload();
+    return _auth.currentUser?.emailVerified ?? false;
+  });
 
   Future<void> sendPasswordReset(String email) => guard(() async {
-        await _auth.setLanguageCode('ar');
-        await _auth.sendPasswordResetEmail(email: email.trim());
-      });
+    await _auth.setLanguageCode('ar');
+    await _auth.sendPasswordResetEmail(email: email.trim());
+  });
 
   /// Sends an SMS code and returns the id to confirm it with. Returns null
   /// when Android read the SMS by itself and the person is already signed in.
@@ -118,10 +136,10 @@ class AuthRepository {
   }
 
   Future<void> confirmSmsCode(String verificationId, String code) => guard(
-        () => _auth.signInWithCredential(
-          PhoneAuthProvider.credential(verificationId: verificationId, smsCode: code),
-        ),
-      );
+    () => _auth.signInWithCredential(
+      PhoneAuthProvider.credential(verificationId: verificationId, smsCode: code),
+    ),
+  );
 
   Future<void> signOut() => guard(_auth.signOut);
 

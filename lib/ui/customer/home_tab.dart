@@ -12,6 +12,7 @@ import '../../models/catalog.dart';
 import '../../models/order.dart';
 import '../../models/search_index.dart';
 import '../../state/address_book.dart';
+import '../../state/live_config.dart';
 import '../router.dart';
 import '../widgets/common.dart';
 import '../widgets/data_views.dart';
@@ -103,6 +104,7 @@ class _Header extends StatelessWidget {
             ],
           ),
         ),
+        const _ClosedNotice(),
         _ActiveOrder(uid: uid),
         const SectionTitle('الأقسام'),
         SizedBox(
@@ -141,7 +143,36 @@ class _CategoryTile extends StatelessWidget {
           children: [
             Text(category.icon.isEmpty ? '🛍️' : category.icon, style: const TextStyle(fontSize: 30)),
             const SizedBox(height: 4),
-            Text(category.name, style: AppTypography.labelMedium, maxLines: 1, overflow: TextOverflow.ellipsis),
+            Text(
+              category.name,
+              style: AppTypography.labelMedium,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Shown while the admin has stopped new orders.
+class _ClosedNotice extends StatelessWidget {
+  const _ClosedNotice();
+
+  @override
+  Widget build(BuildContext context) {
+    final config = context.watch<LiveConfig>().value;
+    if (config.acceptingOrders) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Panel(
+        color: AppColors.errorBg,
+        child: Row(
+          children: [
+            const Icon(Icons.pause_circle_rounded, color: AppColors.error),
+            const SizedBox(width: 12),
+            Expanded(child: Text(config.stopMessage, style: AppTypography.titleMedium)),
           ],
         ),
       ),
@@ -225,7 +256,7 @@ class _OffersState extends State<_Offers> {
       children: [
         const SectionTitle('عروض اليوم'),
         SizedBox(
-          height: 208,
+          height: 188,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             itemCount: _offers.length,
@@ -242,19 +273,34 @@ class _OffersState extends State<_Offers> {
                     children: [
                       Stack(
                         children: [
-                          AppImage(product.imageUrl, width: 136, height: 84, fallback: Icons.fastfood_rounded),
+                          AppImage(
+                            product.imageUrl,
+                            width: 136,
+                            height: 84,
+                            fallback: Icons.fastfood_rounded,
+                          ),
                           Padding(
                             padding: const EdgeInsets.all(4),
                             child: ColoredBox(
                               color: AppColors.background,
-                              child: Pill('-${product.offerPercent}%', color: AppColors.orangeAccent),
+                              child: Pill('خصم ${product.offerPercent}%', color: AppColors.orangeAccent),
                             ),
                           ),
                         ],
                       ),
                       const SizedBox(height: 6),
-                      Text(product.name, style: AppTypography.titleSmall, maxLines: 1, overflow: TextOverflow.ellipsis),
-                      Text(store.name, style: AppTypography.bodySmall, maxLines: 1, overflow: TextOverflow.ellipsis),
+                      Text(
+                        product.name,
+                        style: AppTypography.titleSmall,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      Text(
+                        store.name,
+                        style: AppTypography.bodySmall,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                       Flexible(child: FittedBox(child: PriceText(product))),
                     ],
                   ),

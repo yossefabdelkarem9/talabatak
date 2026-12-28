@@ -10,6 +10,7 @@ import '../shared/photo_field.dart';
 import '../widgets/app_button.dart';
 import '../widgets/common.dart';
 import '../widgets/feedback.dart';
+import 'options_editor.dart';
 
 class ProductFormScreen extends StatefulWidget {
   const ProductFormScreen({
@@ -42,6 +43,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
   late String _section = _old?.section ?? widget.section;
   late bool _available = _old?.isAvailable ?? true;
   late String _imageUrl = _old?.imageUrl ?? '';
+  late List<OptionGroup> _options = _old?.options ?? const [];
   XFile? _photo;
 
   static String _number(double? n) => n == null ? '' : n.toString().replaceFirst(RegExp(r'\.0$'), '');
@@ -81,6 +83,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
         imageUrl: _imageUrl,
         isAvailable: _available,
         sortOrder: _old?.sortOrder ?? widget.nextOrder,
+        options: _options,
       ),
     );
     if (oldImage != _imageUrl) await _images.deleteUrl(oldImage);
@@ -161,7 +164,10 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
                       key: const Key('product-offer'),
                       controller: _offer,
                       keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                      decoration: const InputDecoration(labelText: 'سعر العرض', helperText: 'اتركه فارغًا بدون عرض'),
+                      decoration: const InputDecoration(
+                        labelText: 'سعر العرض',
+                        helperText: 'اتركه فارغًا بدون عرض',
+                      ),
                       validator: _validateOffer,
                     ),
                   ),
@@ -173,7 +179,8 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
                 value: _available,
                 onChanged: (v) => setState(() => _available = v),
               ),
-              gap,
+              OptionsEditor(groups: _options, onChanged: (g) => setState(() => _options = g)),
+              const SizedBox(height: 24),
               AppButton(label: 'حفظ', onPressed: _save),
               if (_old != null) ...[
                 gap,

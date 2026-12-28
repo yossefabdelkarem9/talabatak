@@ -12,6 +12,7 @@ import '../widgets/app_button.dart';
 import '../widgets/common.dart';
 import '../widgets/data_views.dart';
 import '../widgets/feedback.dart';
+import '../widgets/minute_builder.dart';
 
 class StoreOrdersTab extends StatefulWidget {
   const StoreOrdersTab({super.key, required this.storeId});
@@ -46,39 +47,39 @@ class _StoreOrdersTabState extends State<StoreOrdersTab> {
   }
 
   Widget _current() => StreamView<List<StoreOrder>>(
-        id: widget.storeId,
-        stream: () => sl<OrderRepository>().watchStoreActive(widget.storeId),
-        builder: (_, orders) {
-          // Orders waiting for an answer come first, oldest on top.
-          int rank(StoreOrder o) => o.status.index;
-          final list = [...orders.reversed]..sort((a, b) => rank(a).compareTo(rank(b)));
-          return NewItemsAlert(
-            ids: {
-              for (final o in orders)
-                if (o.status == StoreStatus.received) o.orderId,
-            },
-            message: 'طلب جديد بانتظار موافقتك',
-            child: list.isEmpty
-                ? const MessageView(
-                    icon: Icons.inbox_rounded,
-                    title: 'لا توجد طلبات حالية',
-                    message: 'الطلبات الجديدة تظهر هنا فورًا',
-                  )
-                : ListView.separated(
-                    padding: const EdgeInsets.all(16),
-                    itemCount: list.length,
-                    separatorBuilder: (_, _) => const SizedBox(height: 12),
-                    itemBuilder: (_, i) => _StoreOrderCard(list[i], key: ValueKey(list[i].orderId)),
-                  ),
-          );
+    id: widget.storeId,
+    stream: () => sl<OrderRepository>().watchStoreActive(widget.storeId),
+    builder: (_, orders) {
+      // Orders waiting for an answer come first, oldest on top.
+      int rank(StoreOrder o) => o.status.index;
+      final list = [...orders.reversed]..sort((a, b) => rank(a).compareTo(rank(b)));
+      return NewItemsAlert(
+        ids: {
+          for (final o in orders)
+            if (o.status == StoreStatus.received) o.orderId,
         },
+        message: 'طلب جديد بانتظار موافقتك',
+        child: list.isEmpty
+            ? const MessageView(
+                icon: Icons.inbox_rounded,
+                title: 'لا توجد طلبات حالية',
+                message: 'الطلبات الجديدة تظهر هنا فورًا',
+              )
+            : ListView.separated(
+                padding: const EdgeInsets.all(16),
+                itemCount: list.length,
+                separatorBuilder: (_, _) => const SizedBox(height: 12),
+                itemBuilder: (_, i) => _StoreOrderCard(list[i], key: ValueKey(list[i].orderId)),
+              ),
       );
+    },
+  );
 
   Widget _past() => PagedList<StoreOrder>(
-        pager: () => sl<OrderRepository>().storeHistory(widget.storeId),
-        empty: const MessageView(icon: Icons.history_rounded, title: 'لا توجد طلبات سابقة'),
-        itemBuilder: (_, o) => _StoreOrderCard(o),
-      );
+    pager: () => sl<OrderRepository>().storeHistory(widget.storeId),
+    empty: const MessageView(icon: Icons.history_rounded, title: 'لا توجد طلبات سابقة'),
+    itemBuilder: (_, o) => _StoreOrderCard(o),
+  );
 }
 
 class _StoreOrderCard extends StatelessWidget {
@@ -108,20 +109,31 @@ class _StoreOrderCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Expanded(child: Text('طلب ${o.code}', style: AppTypography.headlineSmall)),
-              const SizedBox(width: 8),
-              Flexible(
-                child: o.delivered ? const Pill('وصل للعميل', color: AppColors.success) : StoreStatusPill(o.status),
-              ),
-            ],
+          TitleRow(
+            'طلب ${o.code}',
+            o.delivered ? const Pill('وصل للعميل', color: AppColors.success) : StoreStatusPill(o.status),
+            style: AppTypography.headlineSmall,
           ),
           Text('${o.customerName} • ${dateTime(o.createdAt)}', style: AppTypography.bodySmall),
+          if (o.status == StoreStatus.received)
+            MinuteBuilder(
+              builder: (_, now) {
+                final waiting = now.difference(o.createdAt ?? now).inMinutes;
+                return waiting < 5
+                    ? const SizedBox.shrink()
+                    : Text(
+                        'العميل ينتظر ردك منذ $waiting دقيقة',
+                        style: AppTypography.titleSmall.copyWith(color: AppColors.error),
+                      );
+              },
+            ),
           const Divider(height: 20),
           ItemRows(o.items),
           if (o.note.isNotEmpty)
-            Text('ملاحظة العميل: ${o.note}', style: AppTypography.bodyMedium.copyWith(color: AppColors.warning)),
+            Text(
+              'ملاحظة العميل: ${o.note}',
+              style: AppTypography.bodyMedium.copyWith(color: AppColors.warning),
+            ),
           const Divider(height: 20),
           InfoRow('قيمة الأصناف', money(o.subtotal), strong: true),
           if (o.driverName.isNotEmpty) InfoRow('السائق', o.driverName),
@@ -137,7 +149,9 @@ class _StoreOrderCard extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 12),
-                Expanded(child: AppButton(label: 'اعتذار', kind: ButtonKind.danger, onPressed: reject)),
+                Expanded(
+                  child: AppButton(label: 'اعتذار', kind: ButtonKind.danger, onPressed: reject),
+                ),
               ],
             ),
           ],

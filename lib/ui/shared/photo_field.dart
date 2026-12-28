@@ -28,9 +28,9 @@ class PhotoField extends StatelessWidget {
   final double height;
 
   Future<void> _pick(BuildContext context, {bool camera = false}) => tryAction(context, () async {
-        final picked = await sl<ImageRepository>().pick(camera: camera);
-        if (picked != null) onPicked(picked);
-      });
+    final picked = await sl<ImageRepository>().pick(camera: camera);
+    if (picked != null) onPicked(picked);
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -41,8 +41,16 @@ class PhotoField extends StatelessWidget {
           borderRadius: BorderRadius.circular(12),
           onTap: () => _pick(context),
           child: file == null
-              ? AppImage(url, width: double.infinity, height: height, fallback: Icons.add_photo_alternate_rounded)
-              : ClipRRect(borderRadius: BorderRadius.circular(12), child: _Preview(file!, height: height)),
+              ? AppImage(
+                  url,
+                  width: double.infinity,
+                  height: height,
+                  fallback: Icons.add_photo_alternate_rounded,
+                )
+              : ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: _Preview(file!, height: height),
+                ),
         ),
         Wrap(
           alignment: WrapAlignment.center,
@@ -91,11 +99,11 @@ class _PreviewState extends State<_Preview> {
 
   @override
   Widget build(BuildContext context) => SizedBox(
-        height: widget.height,
-        width: double.infinity,
-        child: FutureBuilder(
-          future: _bytes,
-          builder: (_, s) => s.hasData ? Image.memory(s.data!, fit: BoxFit.cover) : const LoadingView(),
-        ),
-      );
+    height: widget.height,
+    width: double.infinity,
+    child: FutureBuilder(
+      future: _bytes,
+      builder: (_, s) => s.hasData ? Image.memory(s.data!, fit: BoxFit.cover) : const LoadingView(),
+    ),
+  );
 }

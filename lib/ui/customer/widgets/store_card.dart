@@ -26,9 +26,19 @@ class StoreCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(store.name, style: AppTypography.titleLarge, maxLines: 1, overflow: TextOverflow.ellipsis),
+                Text(
+                  store.name,
+                  style: AppTypography.titleLarge,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
                 if (store.description.isNotEmpty)
-                  Text(store.description, style: AppTypography.bodySmall, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  Text(
+                    store.description,
+                    style: AppTypography.bodySmall,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 const SizedBox(height: 8),
                 StoreFacts(store),
               ],
@@ -52,11 +62,14 @@ class StoreFacts extends StatelessWidget {
       spacing: 6,
       runSpacing: 6,
       children: [
-        store.isOpen ? const Pill('مفتوح', color: AppColors.success) : const Pill('مغلق', color: AppColors.error),
+        store.isOpen
+            ? const Pill('مفتوح', color: AppColors.success)
+            : const Pill('مغلق', color: AppColors.error),
         if (store.reviewsCount > 0)
           Pill(store.rating.toStringAsFixed(1), icon: Icons.star_rounded, color: AppColors.warning),
         if (store.minutes > 0) Pill('${store.minutes} دقيقة', icon: Icons.schedule_rounded),
-        if (store.minimumOrder > 0) Pill('أقل طلب ${money(store.minimumOrder)}', color: AppColors.textSecondary),
+        if (store.minimumOrder > 0)
+          Pill('أقل طلب ${money(store.minimumOrder)}', color: AppColors.textSecondary),
       ],
     );
   }

@@ -11,6 +11,10 @@ export const DEFAULT_CONFIG = Object.freeze({
   driverSharePercent: 100, // driver cut of the delivery fee
   maxStoresPerOrder: 5,
   maxActiveOrdersPerCustomer: 3,
+  acceptingOrders: true, // the admin's emergency stop for the whole app
+  closedMessage: '',
+  supportPhone: '',
+  minBuild: 0, // older app versions are asked to update
 });
 
 export const STORE = Object.freeze({
@@ -52,6 +56,71 @@ export function unitPrice(product) {
   return typeof discountPrice === 'number' && discountPrice > 0 && discountPrice < price
     ? discountPrice
     : price;
+}
+
+/**
+ * Checks the chosen sizes and extras against the product and returns their
+ * names and price. Throws a plain Error with an Arabic message: an order must
+ * never be created with an option the store no longer sells.
+ *
+ * product.options: [{ name, required, max, choices: [{ name, price }] }]
+ * chosen:          [{ group, choice }]
+ */
+export function pickOptions(product, chosen = []) {
+  const groups = Array.isArray(product.options) ? product.options : [];
+  const error = () => new Error(`تغيّرت اختيارات «${product.name}». احذفه من السلة وأضفه من جديد.`);
+  let left = chosen.length;
+  let price = 0;
+  const names = [];
+  for (const group of groups) {
+    const picked = chosen.filter((c) => c.group === group.name).map((c) => c.choice);
+    left -= picked.length;
+    if (new Set(picked).size !== picked.length || picked.length > (group.max ?? 1)) throw error();
+    if (group.required && picked.length === 0) {
+      throw new Error(`اختر «${group.name}» لصنف «${product.name}».`);
+    }
+    // In the store's order, whatever order the app sent.
+    for (const choice of group.choices ?? []) {
+      if (!picked.includes(choice.name)) continue;
+      if (!Number.isFinite(choice.price) || choice.price < 0) throw error();
+      price += choice.price;
+      names.push(choice.name);
+      picked.splice(picked.indexOf(choice.name), 1);
+    }
+    if (picked.length > 0) throw error();
+  }
+  if (left !== 0) throw error();
+  return { price: money(price), names };
+}
+
+/** Minutes since midnight and weekday (0 = Sunday) in Egypt. */
+export function cairoClock(date = new Date()) {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat('en-US', {
+      timeZone: 'Africa/Cairo', weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+    })
+      .formatToParts(date)
+      .map((p) => [p.type, p.value]),
+  );
+  return {
+    minutes: Number(parts.hour) * 60 + Number(parts.minute),
+    day: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(parts.weekday),
+  };
+}
+
+/**
+ * Whether the store takes orders now: its switch is on and, if it set working
+ * hours, the time is inside them. A shift may pass midnight (18:00 → 02:00);
+ * those late hours belong to the day the shift started.
+ */
+export function isStoreOpen(store, { minutes, day } = cairoClock()) {
+  if (!store.isOpen) return false;
+  const h = store.hours;
+  if (!h) return true;
+  const works = (d) => (h.days ?? []).includes((d + 7) % 7);
+  if (h.from === h.to) return works(day);
+  if (h.from < h.to) return works(day) && minutes >= h.from && minutes < h.to;
+  return (works(day) && minutes >= h.from) || (works(day - 1) && minutes < h.to);
 }
 
 /** Stores still taking part in the order. */

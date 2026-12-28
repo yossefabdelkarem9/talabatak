@@ -17,10 +17,10 @@ class MessageView extends StatelessWidget {
   });
 
   const MessageView.error(String this.message, {super.key, VoidCallback? onRetry})
-      : icon = Icons.cloud_off_rounded,
-        title = 'تعذّر التحميل',
-        actionLabel = onRetry == null ? null : 'إعادة المحاولة',
-        onAction = onRetry;
+    : icon = Icons.cloud_off_rounded,
+      title = 'تعذّر التحميل',
+      actionLabel = onRetry == null ? null : 'إعادة المحاولة',
+      onAction = onRetry;
 
   final IconData icon;
   final String title;
@@ -66,8 +66,9 @@ class LoadingView extends StatelessWidget {
   const LoadingView({super.key});
 
   @override
-  Widget build(BuildContext context) =>
-      const Center(child: Padding(padding: EdgeInsets.all(32), child: CircularProgressIndicator()));
+  Widget build(BuildContext context) => const Center(
+    child: Padding(padding: EdgeInsets.all(32), child: CircularProgressIndicator()),
+  );
 }
 
 /// A picture from the network, decoded at the size it is shown to save memory.
@@ -118,7 +119,13 @@ class AppImage extends StatelessWidget {
 
 /// The standard bordered block.
 class Panel extends StatelessWidget {
-  const Panel({super.key, required this.child, this.onTap, this.padding = const EdgeInsets.all(16), this.color});
+  const Panel({
+    super.key,
+    required this.child,
+    this.onTap,
+    this.padding = const EdgeInsets.all(16),
+    this.color,
+  });
 
   final Widget child;
   final VoidCallback? onTap;
@@ -136,7 +143,10 @@ class Panel extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
-        child: SizedBox(width: double.infinity, child: Padding(padding: padding, child: child)),
+        child: SizedBox(
+          width: double.infinity,
+          child: Padding(padding: padding, child: child),
+        ),
       ),
     );
   }
@@ -153,7 +163,10 @@ class Pill extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(color: color.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(99)),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(99),
+      ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -175,14 +188,33 @@ class SectionTitle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(top: 20, bottom: 10),
-        child: Row(
-          children: [
-            Expanded(child: Text(text, style: AppTypography.headlineSmall)),
-            ?trailing,
-          ],
-        ),
-      );
+    padding: const EdgeInsets.only(top: 20, bottom: 10),
+    child: Row(
+      children: [
+        Expanded(child: Text(text, style: AppTypography.headlineSmall)),
+        ?trailing,
+      ],
+    ),
+  );
+}
+
+/// A title with its status at the far end.
+class TitleRow extends StatelessWidget {
+  const TitleRow(this.title, this.trailing, {super.key, this.style = AppTypography.titleLarge});
+
+  final String title;
+  final Widget trailing;
+  final TextStyle style;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    children: [
+      Flexible(child: Text(title, style: style)),
+      const SizedBox(width: 8),
+      Flexible(child: trailing),
+    ],
+  );
 }
 
 /// Label on one side, value on the other.
@@ -201,12 +233,20 @@ class InfoRow extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Expanded(
+          Flexible(
+            flex: 2,
             child: Text(label, style: strong ? style : style.copyWith(color: AppColors.textSecondary)),
           ),
           const SizedBox(width: 12),
-          Flexible(child: Text(value, style: style.copyWith(color: color), textAlign: TextAlign.end)),
+          Flexible(
+            child: Text(
+              value,
+              style: style.copyWith(color: color),
+              textAlign: TextAlign.end,
+            ),
+          ),
         ],
       ),
     );
@@ -222,7 +262,10 @@ class PageWidth extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Align(
-        alignment: Alignment.topCenter,
-        child: ConstrainedBox(constraints: BoxConstraints(maxWidth: max), child: child),
-      );
+    alignment: Alignment.topCenter,
+    child: ConstrainedBox(
+      constraints: BoxConstraints(maxWidth: max),
+      child: child,
+    ),
+  );
 }

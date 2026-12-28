@@ -16,6 +16,8 @@ import '../widgets/app_button.dart';
 import '../widgets/common.dart';
 import '../widgets/feedback.dart';
 import 'account_actions.dart';
+import 'change_password_sheet.dart';
+import 'support_panel.dart';
 
 /// "My account", the same for every role.
 class AccountView extends StatefulWidget {
@@ -82,7 +84,13 @@ class _AccountViewState extends State<AccountView> {
               child: Stack(
                 alignment: Alignment.center,
                 children: [
-                  AppImage(user.photoUrl, width: 104, height: 104, radius: 52, fallback: Icons.person_rounded),
+                  AppImage(
+                    user.photoUrl,
+                    width: 104,
+                    height: 104,
+                    radius: 52,
+                    fallback: Icons.person_rounded,
+                  ),
                   if (_uploading) const CircularProgressIndicator(),
                   const PositionedDirectional(
                     bottom: 0,
@@ -128,18 +136,15 @@ class _AccountViewState extends State<AccountView> {
           const SizedBox(height: 16),
           AppButton(label: 'حفظ', onPressed: _save),
           const SizedBox(height: 24),
-          if (isCustomer)
-            Panel(
-              onTap: () => context.push(Routes.addresses),
-              child: const Row(
-                children: [
-                  Icon(Icons.location_on_outlined, color: AppColors.textSecondary),
-                  SizedBox(width: 12),
-                  Expanded(child: Text('عناويني', style: AppTypography.titleMedium)),
-                  Icon(Icons.chevron_left_rounded, color: AppColors.textTertiary),
-                ],
-              ),
-            ),
+          if (isCustomer) ...[
+            _Link(Icons.location_on_outlined, 'عناويني', () => context.push(Routes.addresses)),
+            _Link(Icons.favorite_border_rounded, 'متاجري المفضلة', () => context.push(Routes.favorites)),
+          ],
+          if (_auth.hasPassword)
+            _Link(Icons.lock_outline_rounded, 'تغيير كلمة المرور', () => showChangePassword(context)),
+          _Link(Icons.privacy_tip_outlined, 'سياسة الخصوصية', () => context.push(Routes.privacy)),
+          _Link(Icons.description_outlined, 'شروط الاستخدام', () => context.push(Routes.terms)),
+          const SupportPanel(),
           const SizedBox(height: 16),
           AppButton(
             label: 'تسجيل الخروج',
@@ -179,4 +184,21 @@ class _AccountViewState extends State<AccountView> {
       ),
     );
   }
+}
+
+class _Link extends StatelessWidget {
+  const _Link(this.icon, this.label, this.onTap);
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => ListTile(
+    contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+    leading: Icon(icon, color: AppColors.textSecondary),
+    title: Text(label, style: AppTypography.titleMedium),
+    trailing: const Icon(Icons.chevron_right_rounded, color: AppColors.textTertiary),
+    onTap: onTap,
+  );
 }

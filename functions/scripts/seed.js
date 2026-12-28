@@ -32,6 +32,19 @@ const PEOPLE = [
   { uid: 'admin1', role: 'admin', name: 'مدير النظام', phone: '+201500000001', email: 'admin@talabatak.test' },
 ];
 
+// Sizes and extras of some demo products: product name → groups.
+const OPTIONS = {
+  'بيتزا مارجريتا': [
+    { name: 'الحجم', required: true, max: 1, choices: [
+      { name: 'وسط', price: 0 }, { name: 'كبير', price: 35 }, { name: 'عائلي', price: 70 } ] },
+    { name: 'إضافات', required: false, max: 3, choices: [
+      { name: 'جبنة زيادة', price: 20 }, { name: 'زيتون', price: 10 }, { name: 'فلفل حار', price: 0 } ] },
+  ],
+  'سندوتش كفتة': [
+    { name: 'إضافات', required: false, max: 2, choices: [{ name: 'طحينة', price: 5 }, { name: 'بطاطس', price: 15 }] },
+  ],
+};
+
 const CATEGORIES = [
   ['restaurants', 'مطاعم', '🍽️'],
   ['pizza', 'بيتزا', '🍕'],
@@ -88,7 +101,7 @@ for (const { uid, email, name, role } of PEOPLE) {
 }
 
 const writer = db.bulkWriter();
-writer.set(db.doc('config/app'), { ...DEFAULT_CONFIG });
+writer.set(db.doc('config/app'), { ...DEFAULT_CONFIG, supportPhone: '+201500000001' });
 CATEGORIES.forEach(([key, name, icon], i) =>
   writer.set(db.doc(`categories/${key}`), { name, icon, sortOrder: i, isActive: true }),
 );
@@ -96,7 +109,8 @@ for (const p of PEOPLE) {
   writer.set(db.doc(`users/${p.uid}`), { ...p, isActive: true, isBlocked: false, createdAt: now, updatedAt: now });
   if (p.role === 'driver') {
     writer.set(db.doc(`drivers/${p.uid}`), {
-      name: p.name, phone: p.phone, isActive: true, isOnline: false, activeOrderId: null, createdAt: now,
+      name: p.name, phone: p.phone, isActive: true, isOnline: false, activeOrderId: null, rating: 0, reviewsCount: 0,
+      createdAt: now,
     });
   }
   if (p.role === 'driver' || p.role === 'merchant') {
@@ -116,7 +130,7 @@ for (const { uid, products, ...store } of STORES) {
   products.forEach(([name, section, price, discountPrice = null], i) =>
     writer.set(ref.collection('products').doc(`p${i + 1}`), {
       name, section, price, discountPrice, description: '', imageUrl: '', isAvailable: true, sortOrder: i,
-      createdAt: now, updatedAt: now,
+      options: OPTIONS[name] ?? [], createdAt: now, updatedAt: now,
     }),
   );
 }

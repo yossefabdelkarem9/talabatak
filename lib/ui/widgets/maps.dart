@@ -15,19 +15,19 @@ const cairo = LatLng(30.0444, 31.2357);
 
 /// The map picture itself plus the credit its licence requires.
 List<Widget> mapLayers() => [
-      TileLayer(urlTemplate: AppEnv.mapTileUrl, userAgentPackageName: 'app.talabatak', maxZoom: 19),
-    ];
+  TileLayer(urlTemplate: AppEnv.mapTileUrl, userAgentPackageName: 'app.talabatak', maxZoom: 19),
+];
 
 Widget mapCredit() => const Align(
-      alignment: Alignment.bottomLeft,
-      child: ColoredBox(
-        color: Color(0xB3FFFFFF),
-        child: Padding(
-          padding: EdgeInsets.symmetric(horizontal: 4),
-          child: Text('© OpenStreetMap contributors', style: TextStyle(fontSize: 10, color: Colors.black87)),
-        ),
-      ),
-    );
+  alignment: Alignment.bottomLeft,
+  child: ColoredBox(
+    color: Color(0xB3FFFFFF),
+    child: Padding(
+      padding: EdgeInsets.symmetric(horizontal: 4),
+      child: Text('© OpenStreetMap contributors', style: TextStyle(fontSize: 10, color: Colors.black87)),
+    ),
+  ),
+);
 
 class MapPoint {
   const MapPoint(this.position, this.icon, {this.color = AppColors.electricBlue, this.label = ''});
@@ -74,10 +74,10 @@ class _RouteMapState extends State<RouteMap> {
   }
 
   CameraFit _fit() => CameraFit.coordinates(
-        coordinates: [for (final p in widget.points) p.position],
-        padding: const EdgeInsets.all(48),
-        maxZoom: 16,
-      );
+    coordinates: [for (final p in widget.points) p.position],
+    padding: const EdgeInsets.all(48),
+    maxZoom: 16,
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -94,15 +94,15 @@ class _RouteMapState extends State<RouteMap> {
             onPositionChanged: (_, byHand) {
               if (byHand) _touched = true;
             },
-            interactionOptions: const InteractionOptions(flags: InteractiveFlag.all & ~InteractiveFlag.rotate),
+            interactionOptions: const InteractionOptions(
+              flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
+            ),
           ),
           children: [
             ...mapLayers(),
             if (widget.route.length > 1)
               PolylineLayer(
-                polylines: [
-                  Polyline(points: widget.route, strokeWidth: 4, color: AppColors.electricBlue),
-                ],
+                polylines: [Polyline(points: widget.route, strokeWidth: 4, color: AppColors.electricBlue)],
               ),
             MarkerLayer(
               markers: [
@@ -166,14 +166,14 @@ String _coords(LatLng p) => '${p.latitude},${p.longitude}';
 
 /// Turn-by-turn navigation in the phone's maps app, through every stop.
 Future<void> openNavigation(BuildContext context, List<LatLng> stops) => _launch(
-      context,
-      Uri.https('www.google.com', '/maps/dir/', {
-        'api': '1',
-        'travelmode': 'driving',
-        'destination': _coords(stops.last),
-        if (stops.length > 1) 'waypoints': stops.take(stops.length - 1).map(_coords).join('|'),
-      }),
-    );
+  context,
+  Uri.https('www.google.com', '/maps/dir/', {
+    'api': '1',
+    'travelmode': 'driving',
+    'destination': _coords(stops.last),
+    if (stops.length > 1) 'waypoints': stops.take(stops.length - 1).map(_coords).join('|'),
+  }),
+);
 
 Future<void> call(BuildContext context, String phone) => _launch(context, Uri(scheme: 'tel', path: phone));
 

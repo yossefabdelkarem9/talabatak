@@ -88,7 +88,10 @@ class _SearchScreenState extends State<SearchScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(hit.product ?? hit.storeName, style: AppTypography.titleMedium),
-                    Text(hit.product == null ? 'متجر' : 'من ${hit.storeName}', style: AppTypography.bodySmall),
+                    Text(
+                      hit.product == null ? 'متجر' : 'من ${hit.storeName}',
+                      style: AppTypography.bodySmall,
+                    ),
                   ],
                 ),
               ),

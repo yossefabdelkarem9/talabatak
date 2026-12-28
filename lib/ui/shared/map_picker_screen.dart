@@ -10,9 +10,8 @@ import '../widgets/feedback.dart';
 import '../widgets/maps.dart';
 
 /// Move the map under the pin, then confirm. Returns the chosen point.
-Future<LatLng?> pickLocation(BuildContext context, {LatLng? initial}) => Navigator.of(context).push<LatLng>(
-      MaterialPageRoute(builder: (_) => MapPickerScreen(initial: initial)),
-    );
+Future<LatLng?> pickLocation(BuildContext context, {LatLng? initial}) =>
+    Navigator.of(context).push<LatLng>(MaterialPageRoute(builder: (_) => MapPickerScreen(initial: initial)));
 
 class MapPickerScreen extends StatefulWidget {
   const MapPickerScreen({super.key, this.initial});
@@ -73,8 +72,9 @@ class _MapPickerScreenState extends State<MapPickerScreen> {
               onMapReady: () {
                 if (widget.initial == null) _goToMe(quiet: true);
               },
-              interactionOptions:
-                  const InteractionOptions(flags: InteractiveFlag.all & ~InteractiveFlag.rotate),
+              interactionOptions: const InteractionOptions(
+                flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
+              ),
             ),
             children: [...mapLayers(), mapCredit()],
           ),

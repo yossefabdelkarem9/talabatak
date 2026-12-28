@@ -18,20 +18,20 @@ class Address {
   });
 
   factory Address.fromMap(String id, Json d) => Address(
-        id: id,
-        label: d.str('label'),
-        line: d.str('addressLine1'),
-        city: d.str('city'),
-        area: d.str('area'),
-        building: d.str('buildingNumber'),
-        floor: d.str('floor'),
-        apartment: d.str('apartment'),
-        landmark: d.str('landmark'),
-        instructions: d.str('instructions'),
-        latitude: d.number('latitude'),
-        longitude: d.number('longitude'),
-        isDefault: d.flag('isDefault'),
-      );
+    id: id,
+    label: d.str('label'),
+    line: d.str('addressLine1'),
+    city: d.str('city'),
+    area: d.str('area'),
+    building: d.str('buildingNumber'),
+    floor: d.str('floor'),
+    apartment: d.str('apartment'),
+    landmark: d.str('landmark'),
+    instructions: d.str('instructions'),
+    latitude: d.number('latitude'),
+    longitude: d.number('longitude'),
+    isDefault: d.flag('isDefault'),
+  );
 
   final String id;
   final String label;
@@ -48,25 +48,25 @@ class Address {
   final bool isDefault;
 
   Json toMap() => {
-        'label': label,
-        'addressLine1': line,
-        'city': city,
-        'area': area,
-        'buildingNumber': building,
-        'floor': floor,
-        'apartment': apartment,
-        'landmark': landmark,
-        'instructions': instructions,
-        'latitude': latitude,
-        'longitude': longitude,
-      };
+    'label': label,
+    'addressLine1': line,
+    'city': city,
+    'area': area,
+    'buildingNumber': building,
+    'floor': floor,
+    'apartment': apartment,
+    'landmark': landmark,
+    'instructions': instructions,
+    'latitude': latitude,
+    'longitude': longitude,
+  };
 
   String get full => [
-        line,
-        if (building.isNotEmpty) 'عمارة $building',
-        if (floor.isNotEmpty) 'الدور $floor',
-        if (apartment.isNotEmpty) 'شقة $apartment',
-        area,
-        city,
-      ].where((s) => s.isNotEmpty).join('، ');
+    line,
+    if (building.isNotEmpty) 'عمارة $building',
+    if (floor.isNotEmpty) 'الدور $floor',
+    if (apartment.isNotEmpty) 'شقة $apartment',
+    area,
+    city,
+  ].where((s) => s.isNotEmpty).join('، ');
 }

@@ -30,7 +30,9 @@ class TripView extends StatelessWidget {
     return StreamView<Order?>(
       stream: () => orders.watch(orderId),
       builder: (_, order) {
-        if (order == null) return const MessageView(icon: Icons.receipt_long_rounded, title: 'الطلب غير موجود');
+        if (order == null) {
+          return const MessageView(icon: Icons.receipt_long_rounded, title: 'الطلب غير موجود');
+        }
         return StreamView<OrderContact?>(
           stream: () => orders.watchContact(orderId),
           builder: (_, contact) => _Trip(order: order, contact: contact),
@@ -103,13 +105,7 @@ class _TripState extends State<_Trip> {
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          Row(
-            children: [
-              Expanded(child: Text('طلب ${order.code}', style: AppTypography.headlineLarge)),
-              const SizedBox(width: 8),
-              Flexible(child: _StepPill(order)),
-            ],
-          ),
+          TitleRow('طلب ${order.code}', _StepPill(order), style: AppTypography.headlineLarge),
           const SizedBox(height: 12),
           RouteMap(
             height: 260,
@@ -118,7 +114,8 @@ class _TripState extends State<_Trip> {
               for (final (i, s) in next.indexed)
                 MapPoint(storePoint(s), Icons.storefront_rounded, label: '${i + 1}. ${s.name}'),
               MapPoint(home, Icons.home_rounded, color: AppColors.success, label: 'العميل'),
-              if (here != null) MapPoint(here, Icons.navigation_rounded, color: AppColors.orangeAccentDark, label: 'أنت'),
+              if (here != null)
+                MapPoint(here, Icons.navigation_rounded, color: AppColors.orangeAccentDark, label: 'أنت'),
             ],
           ),
           const SizedBox(height: 10),
@@ -137,18 +134,19 @@ class _TripState extends State<_Trip> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                ContactRow(
-                  icon: Icons.person_rounded,
-                  name: order.customerName,
-                  phone: contact?.phone ?? '',
-                ),
+                ContactRow(icon: Icons.person_rounded, name: order.customerName, phone: contact?.phone ?? ''),
                 const Divider(height: 20),
                 Text(contact?.address ?? order.area, style: AppTypography.bodyLarge),
                 if (contact != null && contact.instructions.isNotEmpty)
                   Text('تعليمات: ${contact.instructions}', style: AppTypography.bodyMedium),
                 if (order.note.isNotEmpty) Text('ملاحظة: ${order.note}', style: AppTypography.bodyMedium),
                 const Divider(height: 20),
-                InfoRow('المطلوب تحصيله نقدًا', money(order.total), strong: true, color: AppColors.orangeAccent),
+                InfoRow(
+                  'المطلوب تحصيله نقدًا',
+                  money(order.total),
+                  strong: true,
+                  color: AppColors.orangeAccent,
+                ),
               ],
             ),
           ),
@@ -165,28 +163,32 @@ class _TripState extends State<_Trip> {
   }
 
   Widget _pickup(int number, OrderStore s) => OrderStorePanel(
-        s,
-        footer: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Divider(height: 20),
-            ContactRow(icon: Icons.location_on_rounded, name: '$number. ${s.address}', phone: s.phone),
-            const SizedBox(height: 8),
-            AppButton(
-              label: s.status == StoreStatus.ready ? 'استلمت الطلب من المتجر' : 'المتجر ما زال يجهّز الطلب',
-              icon: Icons.inventory_2_rounded,
-              onPressed: s.status == StoreStatus.ready ? () => _orders.pickUp(widget.order.id, s.id) : null,
-            ),
-          ],
+    s,
+    footer: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Divider(height: 20),
+        ContactRow(icon: Icons.location_on_rounded, name: '$number. ${s.address}', phone: s.phone),
+        const SizedBox(height: 8),
+        AppButton(
+          label: s.status == StoreStatus.ready ? 'استلمت الطلب من المتجر' : 'المتجر ما زال يجهّز الطلب',
+          icon: Icons.inventory_2_rounded,
+          onPressed: s.status == StoreStatus.ready ? () => _orders.pickUp(widget.order.id, s.id) : null,
         ),
-      );
+      ],
+    ),
+  );
 
   List<Widget> _actions() {
     final order = widget.order;
     final untouched = order.stores.every((s) => s.status != StoreStatus.pickedUp);
     return [
       if (order.status == OrderStatus.onTheWay)
-        AppButton(label: 'وصلت للعميل', icon: Icons.pin_drop_rounded, onPressed: () => _orders.arrived(order.id)),
+        AppButton(
+          label: 'وصلت للعميل',
+          icon: Icons.pin_drop_rounded,
+          onPressed: () => _orders.arrived(order.id),
+        ),
       if (order.status == OrderStatus.arrived)
         AppButton(
           label: 'سلّمت الطلب واستلمت ${money(order.total)}',
@@ -228,15 +230,12 @@ class _StepPill extends StatelessWidget {
   final Order order;
 
   @override
-  Widget build(BuildContext context) => Pill(
-        switch (order.status) {
-          OrderStatus.onTheWay => 'في الطريق للعميل',
-          OrderStatus.arrived => 'وصلت للعميل',
-          OrderStatus.ready => 'جاهز للاستلام',
-          _ => 'المتاجر تجهّز',
-        },
-        color: orderColor(order.status),
-      );
+  Widget build(BuildContext context) => Pill(switch (order.status) {
+    OrderStatus.onTheWay => 'في الطريق للعميل',
+    OrderStatus.arrived => 'وصلت للعميل',
+    OrderStatus.ready => 'جاهز للاستلام',
+    _ => 'المتاجر تجهّز',
+  }, color: orderColor(order.status));
 }
 
 class _TrackerNote extends StatelessWidget {
@@ -259,7 +258,9 @@ class _TrackerNote extends StatelessWidget {
         children: [
           Icon(Icons.share_location_rounded, size: 20, color: color),
           const SizedBox(width: 8),
-          Expanded(child: Text(text, style: AppTypography.bodySmall.copyWith(color: color))),
+          Expanded(
+            child: Text(text, style: AppTypography.bodySmall.copyWith(color: color)),
+          ),
           if (needsHelp) TextButton(onPressed: tracker.start, child: const Text('إعادة المحاولة')),
         ],
       ),

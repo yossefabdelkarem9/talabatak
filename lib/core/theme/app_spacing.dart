@@ -37,18 +37,13 @@ class AppSpacing {
   static const double iconHuge = 48.0;
 
   // Standard paddings
-  static const EdgeInsets pagePadding =
-      EdgeInsets.symmetric(horizontal: md, vertical: md);
-  static const EdgeInsets pageHorizontalPadding =
-      EdgeInsets.symmetric(horizontal: md);
+  static const EdgeInsets pagePadding = EdgeInsets.symmetric(horizontal: md, vertical: md);
+  static const EdgeInsets pageHorizontalPadding = EdgeInsets.symmetric(horizontal: md);
   static const EdgeInsets cardPadding = EdgeInsets.all(md);
   static const EdgeInsets cardPaddingLg = EdgeInsets.all(xl);
-  static const EdgeInsets buttonPadding =
-      EdgeInsets.symmetric(horizontal: xl, vertical: md);
-  static const EdgeInsets inputPadding =
-      EdgeInsets.symmetric(horizontal: md, vertical: sm);
-  static const EdgeInsets chipPadding =
-      EdgeInsets.symmetric(horizontal: sm, vertical: xxs);
+  static const EdgeInsets buttonPadding = EdgeInsets.symmetric(horizontal: xl, vertical: md);
+  static const EdgeInsets inputPadding = EdgeInsets.symmetric(horizontal: md, vertical: sm);
+  static const EdgeInsets chipPadding = EdgeInsets.symmetric(horizontal: sm, vertical: xxs);
 
   // Specific layout dimensions
   static const double appBarHeight = 60.0;
@@ -99,35 +94,26 @@ class AppRadius {
 class AppDecorations {
   AppDecorations._();
 
-  static BoxDecoration glassCard({
-    BorderRadius? borderRadius,
-    Border? border,
-  }) =>
-      BoxDecoration(
-        color: AppColors.glassBg,
-        borderRadius: borderRadius ?? AppRadius.lg,
-        border: border ??
-            Border.all(color: AppColors.glassBorder, width: 1),
-        boxShadow: AppColors.cardShadow,
-      );
+  static BoxDecoration glassCard({BorderRadius? borderRadius, Border? border}) => BoxDecoration(
+    color: AppColors.glassBg,
+    borderRadius: borderRadius ?? AppRadius.lg,
+    border: border ?? Border.all(color: AppColors.glassBorder, width: 1),
+    boxShadow: AppColors.cardShadow,
+  );
 
-  static BoxDecoration surfaceCard({
-    BorderRadius? borderRadius,
-  }) =>
-      BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: borderRadius ?? AppRadius.lg,
-        border: Border.all(color: AppColors.border, width: 1),
-        boxShadow: AppColors.cardShadow,
-      );
+  static BoxDecoration surfaceCard({BorderRadius? borderRadius}) => BoxDecoration(
+    color: AppColors.surface,
+    borderRadius: borderRadius ?? AppRadius.lg,
+    border: Border.all(color: AppColors.border, width: 1),
+    boxShadow: AppColors.cardShadow,
+  );
 
-  static BoxDecoration inputDecoration({bool isFocused = false}) =>
-      BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: AppRadius.md,
-        border: Border.all(
-          color: isFocused ? AppColors.electricBlue : AppColors.border,
-          width: isFocused ? 1.5 : 1.0,
-        ),
-      );
+  static BoxDecoration inputDecoration({bool isFocused = false}) => BoxDecoration(
+    color: AppColors.surface,
+    borderRadius: AppRadius.md,
+    border: Border.all(
+      color: isFocused ? AppColors.electricBlue : AppColors.border,
+      width: isFocused ? 1.5 : 1.0,
+    ),
+  );
 }

@@ -19,6 +19,7 @@ import '../data/push.dart';
 import '../state/address_book.dart';
 import '../state/cart.dart';
 import '../state/driver_tracker.dart';
+import '../state/live_config.dart';
 import '../state/session.dart';
 import 'env.dart';
 
@@ -46,6 +47,7 @@ void registerServices({
     ..registerSingleton(LiveLocation(realtime))
     ..registerSingleton(Push(db))
     ..registerSingleton(Session(sl(), requireVerifiedEmail: !AppEnv.isLocal))
+    ..registerSingleton(LiveConfig())
     ..registerSingleton(Cart(prefs, sl()))
     ..registerSingleton(AddressBook(sl()))
     ..registerSingleton(DriverTracker(sl()));

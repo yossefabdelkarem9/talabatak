@@ -51,7 +51,10 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
                 controller: _name,
                 textInputAction: TextInputAction.next,
                 autofillHints: const [AutofillHints.name],
-                decoration: const InputDecoration(labelText: 'الاسم', prefixIcon: Icon(Icons.person_outline_rounded)),
+                decoration: const InputDecoration(
+                  labelText: 'الاسم',
+                  prefixIcon: Icon(Icons.person_outline_rounded),
+                ),
                 validator: Validators.name,
               ),
               const SizedBox(height: 16),

@@ -43,7 +43,7 @@ class LocationField extends StatelessWidget {
                   style: AppTypography.titleMedium,
                 ),
               ),
-              const Icon(Icons.chevron_left_rounded, color: AppColors.textTertiary),
+              const Icon(Icons.chevron_right_rounded, color: AppColors.textTertiary),
             ],
           ),
         ),

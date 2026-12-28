@@ -17,12 +17,12 @@ class SignOutButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => IconButton(
-        tooltip: 'تسجيل الخروج',
-        icon: const Icon(Icons.logout_rounded),
-        onPressed: () async {
-          if (await confirm(context, title: 'تسجيل الخروج؟', action: 'خروج') && context.mounted) {
-            await tryAction(context, signOut);
-          }
-        },
-      );
+    tooltip: 'تسجيل الخروج',
+    icon: const Icon(Icons.logout_rounded),
+    onPressed: () async {
+      if (await confirm(context, title: 'تسجيل الخروج؟', action: 'خروج') && context.mounted) {
+        await tryAction(context, signOut);
+      }
+    },
+  );
 }

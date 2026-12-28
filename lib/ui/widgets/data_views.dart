@@ -51,15 +51,15 @@ class _StreamViewState<T> extends State<StreamView<T>> {
     _error = null;
     _hasData = false;
     _sub = widget.stream().listen(
-          (data) => setState(() {
-            _data = data;
-            _hasData = true;
-            _error = null;
-          }),
-          onError: (Object e, StackTrace s) {
-            if (mounted) setState(() => _error = toAppException(e, s));
-          },
-        );
+      (data) => setState(() {
+        _data = data;
+        _hasData = true;
+        _error = null;
+      }),
+      onError: (Object e, StackTrace s) {
+        if (mounted) setState(() => _error = toAppException(e, s));
+      },
+    );
   }
 
   @override

@@ -88,16 +88,19 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                     child: book.isLoading
                         ? const Text('جاري التحميل…')
                         : address == null
-                            ? const Text('أضف عنوان التوصيل', style: AppTypography.titleMedium)
-                            : Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(address.label, style: AppTypography.titleMedium),
-                                  Text(address.full, style: AppTypography.bodySmall),
-                                ],
-                              ),
+                        ? const Text('أضف عنوان التوصيل', style: AppTypography.titleMedium)
+                        : Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(address.label, style: AppTypography.titleMedium),
+                              Text(address.full, style: AppTypography.bodySmall),
+                            ],
+                          ),
                   ),
-                  Text(address == null ? 'إضافة' : 'تغيير', style: const TextStyle(color: AppColors.electricBlueLight)),
+                  Text(
+                    address == null ? 'إضافة' : 'تغيير',
+                    style: const TextStyle(color: AppColors.electricBlueLight),
+                  ),
                 ],
               ),
             ),
@@ -107,7 +110,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                 padding: const EdgeInsets.only(bottom: 8),
                 child: Panel(
                   child: InfoRow(
-                    '${g.storeName}\n${g.lines.map((l) => '${l.quantity}× ${l.name}').join('، ')}',
+                    '${g.storeName}\n${g.lines.map((l) => '${l.quantity}× ${l.name}${l.choices.isEmpty ? '' : ' (${l.choices})'}').join('، ')}',
                     money(g.subtotal),
                   ),
                 ),
@@ -137,8 +140,10 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: AppButton(
-            label: 'تأكيد الطلب • ${money(cart.total)}',
-            onPressed: cart.canCheckout && address != null ? _submit : null,
+            label: cart.config.acceptingOrders
+                ? 'تأكيد الطلب • ${money(cart.total)}'
+                : cart.config.stopMessage,
+            onPressed: cart.config.acceptingOrders && cart.canCheckout && address != null ? _submit : null,
           ),
         ),
       ),

@@ -73,7 +73,8 @@ class _AddressFormScreenState extends State<AddressFormScreen> {
 
   @override
   Widget build(BuildContext context) {
-    Widget field(TextEditingController c, String label, {bool required = false, int max = 60}) => TextFormField(
+    Widget field(TextEditingController c, String label, {bool required = false, int max = 60}) =>
+        TextFormField(
           controller: c,
           textInputAction: TextInputAction.next,
           decoration: InputDecoration(labelText: required ? label : '$label (اختياري)'),
@@ -96,7 +97,11 @@ class _AddressFormScreenState extends State<AddressFormScreen> {
                 spacing: 8,
                 children: [
                   for (final l in {..._labels, _label})
-                    ChoiceChip(label: Text(l), selected: _label == l, onSelected: (_) => setState(() => _label = l)),
+                    ChoiceChip(
+                      label: Text(l),
+                      selected: _label == l,
+                      onSelected: (_) => setState(() => _label = l),
+                    ),
                 ],
               ),
               gap,
