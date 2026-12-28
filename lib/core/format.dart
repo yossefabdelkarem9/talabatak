@@ -1,0 +1,32 @@
+import 'package:intl/intl.dart';
+
+/// 15 → "15 ج.م", 15.5 → "15.50 ج.م". Western digits, never mirrored in RTL.
+String money(num value) {
+  final v = roundMoney(value);
+  final text = v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(2);
+  return '\u2066$text\u2069 ج.م';
+}
+
+double roundMoney(num value) => (value * 100).round() / 100;
+
+String time(DateTime? t) => t == null ? '—' : DateFormat('h:mm', 'en').format(t) + (t.hour < 12 ? ' ص' : ' م');
+
+String dateTime(DateTime? t) => t == null ? '—' : '${DateFormat('d/M/yyyy', 'en').format(t)} ${time(t)}';
+
+/// Id of today's totals document: the calendar day in Egypt, as the server
+/// writes it. Phones used here are on Egypt time.
+String dayKey(DateTime t) => DateFormat('yyyy-MM-dd', 'en').format(t);
+
+String distance(double metres) =>
+    metres < 1000 ? '${(metres / 10).round() * 10} م' : '${(metres / 1000).toStringAsFixed(1)} كم';
+
+/// Arabic plural for a counted noun: 1 صنف، 2 صنفين، 3 أصناف، 11 صنف.
+String counted(int n, {required String one, required String two, required String few}) {
+  if (n == 1) return '$one واحد';
+  if (n == 2) return two;
+  final rest = n % 100;
+  return rest >= 3 && rest <= 10 ? '$n $few' : '$n $one';
+}
+
+String storesCount(int n) => counted(n, one: 'متجر', two: 'متجرين', few: 'متاجر');
+String itemsCount(int n) => counted(n, one: 'صنف', two: 'صنفين', few: 'أصناف');

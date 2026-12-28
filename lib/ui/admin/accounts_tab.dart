@@ -1,0 +1,201 @@
+import 'package:flutter/material.dart';
+
+import '../../core/di.dart';
+import '../../core/format.dart';
+import '../../core/theme/app_typography.dart';
+import '../../core/validators.dart';
+import '../../data/account_repository.dart';
+import '../../models/account.dart';
+import '../shared/wallet_view.dart';
+import '../widgets/app_button.dart';
+import '../widgets/common.dart';
+import '../widgets/data_views.dart';
+
+/// Who owes whom, for every driver and store.
+class AccountsTab extends StatefulWidget {
+  const AccountsTab({super.key});
+
+  @override
+  State<AccountsTab> createState() => _AccountsTabState();
+}
+
+class _AccountsTabState extends State<AccountsTab> {
+  String _type = 'driver';
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+          child: SegmentedButton<String>(
+            segments: const [
+              ButtonSegment(value: 'driver', label: Text('السائقون')),
+              ButtonSegment(value: 'merchant', label: Text('المتاجر')),
+            ],
+            selected: {_type},
+            onSelectionChanged: (s) => setState(() => _type = s.first),
+          ),
+        ),
+        Expanded(
+          child: PageWidth(
+            child: StreamView<List<Account>>(
+              id: _type,
+              stream: () => sl<AccountRepository>().watchAll(_type),
+              builder: (_, accounts) {
+                if (accounts.isEmpty) {
+                  return const MessageView(icon: Icons.account_balance_wallet_rounded, title: 'لا توجد حسابات');
+                }
+                // Drivers holding most cash first; stores owed most first.
+                final list = _type == 'driver' ? accounts : accounts.reversed.toList();
+                final total = accounts.fold(0.0, (sum, a) => sum + a.balance);
+                return ListView.separated(
+                  padding: const EdgeInsets.all(16),
+                  itemCount: list.length + 1,
+                  separatorBuilder: (_, _) => const SizedBox(height: 12),
+                  itemBuilder: (context, i) => i == 0
+                      ? Panel(
+                          child: InfoRow(
+                            total < 0 ? 'إجمالي النقدية مع السائقين' : 'إجمالي المستحق عليك دفعه',
+                            money(total.abs()),
+                            strong: true,
+                          ),
+                        )
+                      : _AccountRow(list[i - 1]),
+                );
+              },
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _AccountRow extends StatelessWidget {
+  const _AccountRow(this.account);
+
+  final Account account;
+
+  @override
+  Widget build(BuildContext context) => Panel(
+        onTap: () => Navigator.of(context).push<void>(
+          MaterialPageRoute(
+            builder: (_) => Scaffold(
+              appBar: AppBar(title: Text(account.name)),
+              body: WalletView(
+                accountId: account.id,
+                action: (a) => AppButton(
+                  label: 'تسجيل دفعة',
+                  icon: Icons.payments_rounded,
+                  onPressed: () => _recordPayment(context, a),
+                ),
+              ),
+            ),
+          ),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(account.name, style: AppTypography.titleMedium),
+                  Text('${balanceText(account)} • ${account.orders} طلب', style: AppTypography.bodySmall),
+                ],
+              ),
+            ),
+            Text(
+              money(account.balance.abs()),
+              style: AppTypography.titleLarge.copyWith(color: balanceColor(account)),
+            ),
+          ],
+        ),
+      );
+}
+
+Future<void> _recordPayment(BuildContext context, Account account) => showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => _PaymentSheet(account),
+    );
+
+class _PaymentSheet extends StatefulWidget {
+  const _PaymentSheet(this.account);
+
+  final Account account;
+
+  @override
+  State<_PaymentSheet> createState() => _PaymentSheetState();
+}
+
+class _PaymentSheetState extends State<_PaymentSheet> {
+  final _form = GlobalKey<FormState>();
+  final _accounts = sl<AccountRepository>();
+  late final _paymentId = _accounts.newPaymentId();
+  late final _amount = TextEditingController(
+    text: widget.account.balance == 0 ? '' : widget.account.balance.abs().toStringAsFixed(2).replaceFirst('.00', ''),
+  );
+  final _note = TextEditingController();
+  late bool _incoming = widget.account.balance < 0;
+
+  @override
+  void dispose() {
+    _amount.dispose();
+    _note.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    if (!_form.currentState!.validate()) return;
+    await _accounts.recordPayment(
+      accountId: widget.account.id,
+      paymentId: _paymentId,
+      amount: parseNumber(_amount.text)!,
+      incoming: _incoming,
+      note: _note.text.trim(),
+    );
+    if (mounted) Navigator.pop(context);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SingleChildScrollView(
+      padding: EdgeInsets.fromLTRB(20, 0, 20, 20 + MediaQuery.viewInsetsOf(context).bottom),
+      child: Form(
+        key: _form,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('تسجيل دفعة • ${widget.account.name}', style: AppTypography.headlineSmall),
+            const SizedBox(height: 16),
+            SegmentedButton<bool>(
+              segments: const [
+                ButtonSegment(value: true, label: Text('استلمت منه')),
+                ButtonSegment(value: false, label: Text('دفعت له')),
+              ],
+              selected: {_incoming},
+              onSelectionChanged: (s) => setState(() => _incoming = s.first),
+            ),
+            const SizedBox(height: 16),
+            TextFormField(
+              key: const Key('payment-amount'),
+              controller: _amount,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              decoration: const InputDecoration(labelText: 'المبلغ (ج.م)'),
+              validator: Validators.amount('المبلغ', min: 0.01, max: 1000000),
+            ),
+            const SizedBox(height: 12),
+            TextFormField(
+              controller: _note,
+              maxLength: 200,
+              decoration: const InputDecoration(labelText: 'ملاحظة (اختياري)'),
+            ),
+            AppButton(label: 'حفظ الدفعة', onPressed: _save),
+          ],
+        ),
+      ),
+    );
+  }
+}

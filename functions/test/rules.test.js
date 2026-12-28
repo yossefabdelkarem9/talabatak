@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test, { before } from 'node:test';
 import {
-  addDoc, collection, deleteDoc, doc, getDocs, limit, orderBy, query, setDoc, updateDoc, where,
+  addDoc, collection, collectionGroup, deleteDoc, doc, getDocs, limit, orderBy, query, setDoc, updateDoc, where,
 } from 'firebase/firestore';
 import { login } from './client.js';
 
@@ -49,6 +49,7 @@ test('every query the app runs is allowed', async () => {
   await run(driver, 'orders', where('driverId', '==', 'driver1'), where('status', '==', 'delivered'), orderBy('createdAt', 'desc'));
   await run(store, 'sub_orders', where('merchantId', '==', 'store1'), where('active', '==', true), orderBy('createdAt', 'desc'));
   await run(store, 'accounts/store1/entries', orderBy('createdAt', 'desc'));
+  await getDocs(query(collectionGroup(customer.db, 'products'), where('discountPrice', '>', 0), limit(20)));
   await run(admin, 'orders', where('active', '==', true), orderBy('createdAt', 'desc'));
   await run(admin, 'users', where('role', '==', 'customer'), orderBy('createdAt', 'desc'));
   await run(admin, 'audit_logs', orderBy('createdAt', 'desc'));
@@ -73,4 +74,26 @@ test('only the admin edits categories', async () => {
   await denied(setDoc(doc(store.db, 'categories/x'), { name: 'x' }));
   await setDoc(doc(admin.db, 'categories/x'), { name: 'x', icon: '', sortOrder: 99, isActive: false });
   await deleteDoc(doc(admin.db, 'categories/x'));
+});
+
+test('search follows product and store names', async () => {
+  const names = async () => Object.values((await customer.read('search/index')).stores.store1?.products ?? {});
+  const until = async (check) => {
+    for (let i = 0; i < 40; i++) {
+      if (check(await names())) return;
+      await new Promise((r) => setTimeout(r, 250));
+    }
+    assert.fail('search index was not updated');
+  };
+  const ref = doc(store.db, 'merchants/store1/products/search-test');
+  const product = { name: 'حواوشي', section: '', price: 60, discountPrice: null, isAvailable: true, sortOrder: 20 };
+  await setDoc(ref, product);
+  await until((n) => n.includes('حواوشي'));
+  await deleteDoc(ref);
+  await until((n) => !n.includes('حواوشي'));
+  await admin.call('adminSetBlocked', { uid: 'store1', blocked: true });
+  await until((n) => n.length === 0);
+  await admin.call('adminSetBlocked', { uid: 'store1', blocked: false });
+  await until((n) => n.includes('كيلو كباب وكفتة'));
+  await denied(patch(customer, 'search/index', { stores: {} }));
 });

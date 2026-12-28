@@ -1,3 +1,5 @@
+import { getStorage } from 'firebase-admin/storage';
+import { logger } from 'firebase-functions/v2';
 import { add, audit, auth, callable, db, fail, id, loadConfig, now, num, str } from './firebase.js';
 import { DEFAULT_CONFIG, money } from './domain.js';
 
@@ -212,5 +214,9 @@ export const deleteMyAccount = callable(['customer'], async ({ uid, role }) => {
   }
   await writer.close();
   await db.recursiveDelete(db.doc(`users/${uid}`));
+  await getStorage()
+    .bucket()
+    .deleteFiles({ prefix: `profile_pictures/${uid}/` })
+    .catch((e) => logger.error('Profile pictures not deleted', { uid, message: e.message }));
   await auth.deleteUser(uid);
 });

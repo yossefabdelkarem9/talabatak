@@ -16,3 +16,4 @@ export {
   adminSetBlocked,
   deleteMyAccount,
 } from './people.js';
+export * from './search.js';

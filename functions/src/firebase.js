@@ -27,7 +27,7 @@ const liveDb = () =>
 export const track = (orderId) => liveDb().ref(`tracks/${orderId}`);
 
 /** Keep in sync with AppEnv.functionsRegion in the app. */
-const REGION = 'europe-west1';
+export const REGION = 'europe-west1';
 
 const OPTIONS = {
   region: REGION,

@@ -167,6 +167,25 @@
       "collectionGroup": "sub_orders",
       "fieldPath": "items",
       "indexes": []
+    },
+    {
+      "collectionGroup": "products",
+      "fieldPath": "discountPrice",
+      "indexes": [
+        {
+          "order": "ASCENDING",
+          "queryScope": "COLLECTION"
+        },
+        {
+          "order": "ASCENDING",
+          "queryScope": "COLLECTION_GROUP"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "search",
+      "fieldPath": "stores",
+      "indexes": []
     }
   ]
 }

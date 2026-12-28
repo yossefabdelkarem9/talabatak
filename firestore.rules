@@ -24,6 +24,15 @@ service cloud.firestore {
       allow read: if signedIn();
     }
 
+    match /search/{doc} {
+      allow read: if signedIn();
+    }
+
+    // Offers across all stores (home page). Products are public to customers.
+    match /{store=**}/products/{productId} {
+      allow list: if signedIn();
+    }
+
     match /users/{id} {
       function validProfile() {
         let d = request.resource.data;
