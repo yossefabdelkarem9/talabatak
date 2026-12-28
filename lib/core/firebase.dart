@@ -55,6 +55,7 @@ FirebaseOptions _options() {
   }
   // A "demo-" project: nothing here can reach the live one.
   return live.copyWith(
+    apiKey: 'AIzaSy000000000000000000000000000000000', // right shape, belongs to nobody
     projectId: AppEnv.localProjectId,
     authDomain: '${AppEnv.localProjectId}.firebaseapp.com',
     storageBucket: '${AppEnv.localProjectId}.appspot.com',

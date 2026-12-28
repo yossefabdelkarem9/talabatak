@@ -8,7 +8,7 @@ import 'feedback.dart';
 enum ButtonKind { primary, secondary, outline, danger }
 
 /// The app's button. While [onPressed] is running it shows progress and
-/// ignores further taps, and any [AppException] is shown to the person, so no
+/// ignores further taps, and any failure is shown to the person, so no
 /// screen needs its own loading flag.
 class AppButton extends StatefulWidget {
   const AppButton({
@@ -38,8 +38,9 @@ class _AppButtonState extends State<AppButton> {
     setState(() => _busy = true);
     try {
       await widget.onPressed!();
-    } on AppException catch (e) {
-      if (mounted) showMessage(context, e.message, isError: true);
+    } catch (e, s) {
+      final error = toAppException(e, s); // anything unexpected is also logged
+      if (mounted) showMessage(context, error.message, isError: true);
     } finally {
       if (mounted) setState(() => _busy = false);
     }

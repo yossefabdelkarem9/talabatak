@@ -106,7 +106,6 @@ class _FormState extends State<_Form> {
               decoration: const InputDecoration(
                 labelText: 'كلمة مرور جديدة',
                 helperText: 'اتركها فارغة إذا لم ينسها. تغييرها يخرجه من كل أجهزته.',
-                helperMaxLines: 2,
               ),
               validator: (v) => (v ?? '').isEmpty ? null : Validators.newPassword(v),
             ),

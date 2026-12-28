@@ -143,7 +143,7 @@ class _PaymentSheetState extends State<_PaymentSheet> {
         : widget.account.balance.abs().toStringAsFixed(2).replaceFirst('.00', ''),
   );
   final _note = TextEditingController();
-  late bool _incoming = widget.account.balance < 0;
+  late bool _incoming = widget.account.isDriver && widget.account.balance <= 0;
 
   @override
   void dispose() {

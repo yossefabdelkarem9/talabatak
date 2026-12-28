@@ -5,6 +5,17 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_typography.dart';
 
 void showMessage(BuildContext context, String text, {bool isError = false}) {
+  // A snack bar would hide behind an open sheet or dialog, unseen.
+  if (isError && ModalRoute.of(context) is PopupRoute) {
+    showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        content: Text(text, style: AppTypography.bodyMedium),
+        actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('حسنًا'))],
+      ),
+    );
+    return;
+  }
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
     ..showSnackBar(
@@ -22,8 +33,9 @@ Future<bool> tryAction(BuildContext context, Future<void> Function() action, {St
     await action();
     if (done != null && context.mounted) showMessage(context, done);
     return true;
-  } on AppException catch (e) {
-    if (context.mounted) showMessage(context, e.message, isError: true);
+  } catch (e, s) {
+    final error = toAppException(e, s);
+    if (context.mounted) showMessage(context, error.message, isError: true);
     return false;
   }
 }
@@ -96,6 +108,7 @@ class _TextDialog extends StatefulWidget {
 
 class _TextDialogState extends State<_TextDialog> {
   late final _text = TextEditingController(text: widget.initial);
+  bool _missing = false;
 
   @override
   void dispose() {
@@ -105,7 +118,8 @@ class _TextDialogState extends State<_TextDialog> {
 
   void _submit() {
     final value = _text.text.trim();
-    if (value.isNotEmpty) Navigator.pop(context, value);
+    if (value.isEmpty) return setState(() => _missing = true);
+    Navigator.pop(context, value);
   }
 
   @override
@@ -122,7 +136,13 @@ class _TextDialogState extends State<_TextDialog> {
                 spacing: 8,
                 children: [
                   for (final s in widget.suggestions)
-                    ActionChip(label: Text(s), onPressed: () => _text.text = s),
+                    ActionChip(
+                      label: Text(s),
+                      onPressed: () => setState(() {
+                        _text.text = s;
+                        _missing = false;
+                      }),
+                    ),
                 ],
               ),
             const SizedBox(height: 12),
@@ -130,7 +150,13 @@ class _TextDialogState extends State<_TextDialog> {
               controller: _text,
               autofocus: true,
               maxLength: widget.maxLength,
-              decoration: InputDecoration(labelText: widget.label),
+              decoration: InputDecoration(
+                labelText: widget.label,
+                errorText: _missing ? 'هذه الخانة مطلوبة' : null,
+              ),
+              onChanged: (_) {
+                if (_missing) setState(() => _missing = false);
+              },
               onSubmitted: (_) => _submit(),
             ),
           ],

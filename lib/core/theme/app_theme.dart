@@ -109,6 +109,8 @@ class AppTheme {
     // ─── Input Decoration ─────────────────────────────────────
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
+      errorMaxLines: 3,
+      helperMaxLines: 3,
       fillColor: AppColors.surface,
       contentPadding: AppSpacing.inputPadding,
       border: OutlineInputBorder(
