@@ -16,7 +16,10 @@ enum TrackerState { off, starting, sharing, noPermission, gpsOff }
 class DriverTracker extends ChangeNotifier {
   DriverTracker(this._live);
 
-  static const minInterval = Duration(seconds: 5);
+  static const _interval = Duration(seconds: 5);
+
+  /// A little under [_interval]: a fix that comes a moment early still counts.
+  static const _minGap = Duration(seconds: 4);
   static const _minMetres = 20;
 
   final LiveLocation _live;
@@ -76,7 +79,7 @@ class DriverTracker extends ChangeNotifier {
     _set(TrackerState.sharing);
     final now = DateTime.now();
     final orderId = _orderId;
-    if (orderId == null || now.difference(_lastSent) < minInterval) return;
+    if (orderId == null || now.difference(_lastSent) < _minGap) return;
     _lastSent = now;
     _live
         .publish(orderId, latitude: p.latitude, longitude: p.longitude)
@@ -88,7 +91,7 @@ class DriverTracker extends ChangeNotifier {
     return switch (defaultTargetPlatform) {
       TargetPlatform.android => AndroidSettings(
         distanceFilter: _minMetres,
-        intervalDuration: minInterval,
+        intervalDuration: _interval,
         // Keeps sharing while the driver uses the maps app.
         foregroundNotificationConfig: const ForegroundNotificationConfig(
           notificationTitle: 'توصيل جارٍ',

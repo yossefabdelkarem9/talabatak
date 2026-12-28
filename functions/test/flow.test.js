@@ -228,6 +228,7 @@ test('rating: once, only after delivery; comment stays private', async () => {
   assert.equal((await store.s3.read(`merchants/store3/reviews/${id}`)).comment, 'اللبن وصل متأخر');
   await assert.rejects(customer.read(`merchants/store3/reviews/${id}`), /permission/i);
   assert.equal((await driver.read('drivers/driver1')).rating, 5);
+  assert.ok(!JSON.stringify(await driver.read(`orders/${id}`)).includes(rate.comment));
 });
 
 test('last store gives up after the others were picked up: tracking still opens', async () => {

@@ -360,7 +360,8 @@ export const rateOrder = callable(['customer'], async ({ uid, user, data }) => {
     });
     if (driver?.exists) tx.update(driverRef, average(driver, driverStars));
     tx.update(orderRef(orderId), {
-      rating: { stores: Object.fromEntries(rated), driver: driverStars, comment },
+      // Without the comment: the driver can read the order.
+      rating: { stores: Object.fromEntries(rated), driver: driverStars },
     });
   });
 });
