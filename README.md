@@ -1,17 +1,15 @@
-# talabatak_customer
+# طلباتك
 
-A new Flutter project.
+تطبيق توصيل طلبات بـFlutter وFirebase. تطبيق واحد لأربع أدوار: عميل، تاجر، سائق، وأدمن.
 
-## Getting Started
+**الحالة: تحت التطوير، وغير جاهز للنشر.** التفاصيل في [docs/STATUS.md](docs/STATUS.md)، والخطوات في [docs/ROADMAP.md](docs/ROADMAP.md).
 
-This project is a starting point for a Flutter application.
+```bash
+flutter pub get
+```
 
-A few resources to get you started if this is your first Flutter project:
+```bash
+flutter test test/unit test/integration test/widget_test.dart
+```
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
-
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+طريقة التشغيل وتحذيراتها في [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)، وفهرس التوثيق في [docs/README.md](docs/README.md).
