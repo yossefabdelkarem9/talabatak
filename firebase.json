@@ -1,1 +1,73 @@
-{"flutter":{"platforms":{"android":{"default":{"projectId":"talabatk-v3x","appId":"1:655685682029:android:428cc39e29a27317ac5064","fileOutput":"android/app/google-services.json"}},"dart":{"lib/firebase_options.dart":{"projectId":"talabatk-v3x","configurations":{"android":"1:655685682029:android:428cc39e29a27317ac5064","ios":"1:655685682029:ios:e265a9c36d8cdc7dac5064","web":"1:655685682029:web:bf520499261a6118ac5064"}}}}}}
+{
+  "firestore": {
+    "rules": "firestore.rules",
+    "indexes": "firestore.indexes.json"
+  },
+  "database": {
+    "rules": "database.rules.json"
+  },
+  "storage": {
+    "rules": "storage.rules"
+  },
+  "functions": [
+    {
+      "source": "functions",
+      "codebase": "default",
+      "ignore": [
+        "node_modules",
+        "test",
+        "scripts",
+        ".git"
+      ]
+    }
+  ],
+  "emulators": {
+    "auth": {
+      "host": "0.0.0.0",
+      "port": 9099
+    },
+    "firestore": {
+      "host": "0.0.0.0",
+      "port": 8080
+    },
+    "database": {
+      "host": "0.0.0.0",
+      "port": 9000
+    },
+    "storage": {
+      "host": "0.0.0.0",
+      "port": 9199
+    },
+    "functions": {
+      "host": "0.0.0.0",
+      "port": 5001
+    },
+    "ui": {
+      "host": "0.0.0.0",
+      "port": 4000,
+      "enabled": true
+    },
+    "singleProjectMode": true
+  },
+  "flutter": {
+    "platforms": {
+      "android": {
+        "default": {
+          "projectId": "talabatk-v3x",
+          "appId": "1:655685682029:android:428cc39e29a27317ac5064",
+          "fileOutput": "android/app/google-services.json"
+        }
+      },
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "talabatk-v3x",
+          "configurations": {
+            "android": "1:655685682029:android:428cc39e29a27317ac5064",
+            "ios": "1:655685682029:ios:e265a9c36d8cdc7dac5064",
+            "web": "1:655685682029:web:bf520499261a6118ac5064"
+          }
+        }
+      }
+    }
+  }
+}

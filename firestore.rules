@@ -1,0 +1,137 @@
+rules_version = '2';
+
+// Orders, money, roles and blocking are written only by Cloud Functions.
+// Everything not listed here is denied.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function uid() { return request.auth.uid; }
+    function role() { return request.auth.token.get('role', 'customer'); }
+    function isAdmin() { return signedIn() && role() == 'admin'; }
+    function isDriver() { return signedIn() && role() == 'driver'; }
+    function owns(id) { return signedIn() && uid() == id; }
+
+    function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
+    function text(data, key, max) {
+      return !(key in data) || (data[key] is string && data[key].size() <= max);
+    }
+    function amount(data, key) {
+      return !(key in data) || data[key] == null
+        || (data[key] is number && data[key] >= 0 && data[key] <= 1000000);
+    }
+
+    match /config/{doc} {
+      allow read: if signedIn();
+    }
+
+    match /users/{id} {
+      function validProfile() {
+        let d = request.resource.data;
+        return text(d, 'name', 50) && text(d, 'phone', 20) && text(d, 'email', 120)
+          && text(d, 'photoUrl', 1000) && text(d, 'fcmToken', 1000);
+      }
+      allow read: if owns(id) || isAdmin();
+      allow create: if owns(id) && validProfile()
+        && request.resource.data.role == 'customer'
+        && request.resource.data.isBlocked == false
+        && request.resource.data.isActive == true
+        && request.resource.data.keys().hasOnly(['uid', 'name', 'phone', 'email', 'photoUrl',
+          'role', 'isActive', 'isBlocked', 'createdAt', 'updatedAt', 'lastLogin', 'fcmToken']);
+      allow update: if owns(id) && validProfile()
+        && changed().hasOnly(['name', 'phone', 'email', 'photoUrl', 'fcmToken',
+          'updatedAt', 'lastLogin']);
+
+      match /addresses/{addressId} {
+        allow read, delete: if owns(id);
+        allow create, update: if owns(id)
+          && request.resource.data.latitude is number
+          && request.resource.data.longitude is number
+          && request.resource.data.addressLine1 is string
+          && request.resource.data.addressLine1.size() > 0
+          && request.resource.data.addressLine1.size() <= 300
+          && request.resource.data.keys().size() <= 25;
+      }
+    }
+
+    match /categories/{id} {
+      allow read: if signedIn();
+      allow write: if isAdmin();
+    }
+
+    match /merchants/{id} {
+      allow read: if signedIn() && (resource.data.isApproved == true || owns(id) || isAdmin());
+      allow update: if owns(id) && role() == 'merchant'
+        && changed().hasOnly(['storeName', 'description', 'logo', 'coverImage', 'sections',
+          'minimumOrder', 'estimatedDeliveryMinutes', 'isOpen', 'address', 'latitude',
+          'longitude', 'phone', 'updatedAt'])
+        && text(request.resource.data, 'storeName', 60)
+        && request.resource.data.storeName.size() >= 2
+        && text(request.resource.data, 'description', 500)
+        && text(request.resource.data, 'address', 300)
+        && amount(request.resource.data, 'minimumOrder')
+        && amount(request.resource.data, 'estimatedDeliveryMinutes')
+        && request.resource.data.isOpen is bool
+        && request.resource.data.latitude is number
+        && request.resource.data.longitude is number
+        && request.resource.data.sections is list
+        && request.resource.data.sections.size() <= 40;
+
+      match /products/{productId} {
+        function validProduct() {
+          let d = request.resource.data;
+          return d.keys().hasOnly(['name', 'description', 'price', 'discountPrice', 'section',
+              'imageUrl', 'isAvailable', 'sortOrder', 'createdAt', 'updatedAt'])
+            && d.name is string && d.name.size() > 0 && d.name.size() <= 80
+            && text(d, 'description', 500) && text(d, 'section', 40) && text(d, 'imageUrl', 1000)
+            && d.price is number && d.price > 0 && d.price <= 100000
+            && (d.get('discountPrice', null) == null
+              || (d.discountPrice is number && d.discountPrice > 0 && d.discountPrice < d.price))
+            && d.isAvailable is bool && d.sortOrder is int;
+        }
+        allow read: if signedIn();
+        allow create, update: if owns(id) && role() == 'merchant' && validProduct();
+        allow delete: if owns(id) && role() == 'merchant';
+      }
+    }
+
+    match /orders/{id} {
+      allow read: if signedIn() && (
+        resource.data.userId == uid()
+        || resource.data.driverId == uid()
+        || (isDriver() && resource.data.openToDrivers == true)
+        || isAdmin());
+
+      // Phone and exact address: only the customer, their driver and the admin.
+      match /private/contact {
+        function order() { return get(/databases/$(database)/documents/orders/$(id)).data; }
+        allow get: if signedIn() && (isAdmin() || order().userId == uid()
+          || (order().driverId == uid() && order().active == true));
+      }
+    }
+
+    match /sub_orders/{id} {
+      allow read: if signedIn() && (resource.data.merchantId == uid() || isAdmin());
+    }
+
+    match /drivers/{id} {
+      allow read: if owns(id) || isAdmin();
+      allow update: if owns(id) && isDriver() && resource.data.isActive == true
+        && changed().hasOnly(['isOnline']) && request.resource.data.isOnline is bool;
+    }
+
+    match /accounts/{id} {
+      allow read: if owns(id) || isAdmin();
+      match /{sub}/{doc} {
+        allow read: if owns(id) || isAdmin();
+      }
+    }
+
+    match /stats/{day} {
+      allow read: if isAdmin();
+    }
+
+    match /audit_logs/{id} {
+      allow read: if isAdmin();
+    }
+  }
+}
