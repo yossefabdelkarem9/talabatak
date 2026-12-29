@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { DEFAULT_CONFIG, dayKey, deliveryFee, isOpenToDrivers, orderStatus, settle, totals, unitPrice, cairoClock, isStoreOpen, pickOptions } from '../src/domain.js';
+import { DEFAULT_CONFIG, applyChanges, itemsTotal, kmBetween, dayKey, deliveryFee, isOpenToDrivers, orderStatus, settle, totals, unitPrice, cairoClock, isStoreOpen, pickOptions } from '../src/domain.js';
 
 const stores = (...statuses) =>
   Object.fromEntries(statuses.map((status, i) => [`m${i}`, { status, subtotal: 100 }]));
@@ -103,4 +103,27 @@ test('working hours, including a shift that passes midnight', () => {
 test('Cairo clock follows summer time', () => {
   assert.deepEqual(cairoClock(new Date('2026-01-04T22:30:00Z')), { minutes: 30, day: 1 });
   assert.deepEqual(cairoClock(new Date('2026-07-05T10:00:00Z')), { minutes: 780, day: 0 });
+});
+
+test('a store changes an order: remove, fewer pieces, replace', () => {
+  const items = [{ name: 'أ', price: 10, quantity: 3 }, { name: 'ب', price: 5, quantity: 1 }];
+  const next = applyChanges(items, [
+    { index: 0, action: 'quantity', quantity: 2 },
+    { index: 1, action: 'replace', item: { name: 'ج', price: 7.5, quantity: 2 } },
+  ]);
+  assert.equal(itemsTotal(next), 35);
+  assert.equal(next[1].replaces, 'ب');
+  assert.equal(items[0].quantity, 3, 'the order itself is untouched');
+  assert.deepEqual(applyChanges(items, [{ index: 0, action: 'remove' }]).map((i) => i.name), ['ب']);
+  const bad = [
+    [], [{ index: 9, action: 'remove' }], [{ index: 0, action: 'quantity', quantity: 3 }],
+    [{ index: 0, action: 'remove' }, { index: 0, action: 'remove' }],
+    [{ index: 0, action: 'remove' }, { index: 1, action: 'remove' }],
+  ];
+  for (const changes of bad) assert.throws(() => applyChanges(items, changes));
+});
+
+test('distance between two points', () => {
+  assert.ok(Math.abs(kmBetween(26.9056, 31.4359, 30.0444, 31.2357) - 349.6) < 2); // Tama to Cairo
+  assert.equal(kmBetween(26.9, 31.4, 26.9, 31.4), 0);
 });

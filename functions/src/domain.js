@@ -14,6 +14,10 @@ export const DEFAULT_CONFIG = Object.freeze({
   acceptingOrders: true, // the admin's emergency stop for the whole app
   closedMessage: '',
   supportPhone: '',
+  // Where the service delivers. Radius 0 = no limit.
+  serviceLatitude: 26.9056, // the town of Tama
+  serviceLongitude: 31.4359,
+  serviceRadiusKm: 15,
   minBuild: 0, // older app versions are asked to update
 });
 
@@ -91,6 +95,44 @@ export function pickOptions(product, chosen = []) {
   }
   if (left !== 0) throw error();
   return { price: money(price), names };
+}
+
+/**
+ * What the store proposes when it cannot send the order as it was made:
+ *   { index, action: 'remove' }
+ *   { index, action: 'quantity', quantity }   fewer pieces of the same item
+ *   { index, action: 'replace', item }        another product of the store
+ * Returns the new list of items. Throws a plain Error with an Arabic message.
+ */
+export function applyChanges(items, changes) {
+  const byIndex = new Map(changes.map((c) => [c.index, c]));
+  if (changes.length === 0) throw new Error('اختر الصنف الناقص أولًا.');
+  if (byIndex.size !== changes.length || changes.some((c) => !items[c.index])) {
+    throw new Error('أصناف الطلب غير صحيحة. افتح الطلب من جديد.');
+  }
+  const next = items.flatMap((item, i) => {
+    const change = byIndex.get(i);
+    if (!change) return [item];
+    if (change.action === 'remove') return [];
+    if (change.action === 'replace') return [{ ...change.item, replaces: item.name }];
+    if (!Number.isInteger(change.quantity) || change.quantity < 1 || change.quantity >= item.quantity) {
+      throw new Error(`كمية «${item.name}» الجديدة يجب أن تكون أقل من ${item.quantity}.`);
+    }
+    return [{ ...item, quantity: change.quantity }];
+  });
+  if (next.length === 0) throw new Error('لا يتبقى أي صنف في الطلب. اعتذر عن الطلب بدلًا من تعديله.');
+  return next;
+}
+
+export const itemsTotal = (items) => money(items.reduce((sum, i) => sum + i.price * i.quantity, 0));
+
+/** Straight distance between two points, in kilometres. */
+export function kmBetween(aLat, aLng, bLat, bLng) {
+  const rad = Math.PI / 180;
+  const h =
+    Math.sin(((bLat - aLat) * rad) / 2) ** 2 +
+    Math.cos(aLat * rad) * Math.cos(bLat * rad) * Math.sin(((bLng - aLng) * rad) / 2) ** 2;
+  return 12742 * Math.asin(Math.sqrt(h));
 }
 
 /** Minutes since midnight and weekday (0 = Sunday) in Egypt. */
@@ -179,6 +221,9 @@ export function settle(order, config = DEFAULT_CONFIG) {
     platform: money(order.total - paidOut),
   };
 }
+
+/** Hour of the day in Egypt, 0 to 23. */
+export const cairoHour = (date = new Date()) => Math.floor(cairoClock(date).minutes / 60);
 
 /** Calendar day in Egypt, used as the id of the daily totals documents. */
 export const dayKey = (date = new Date()) =>

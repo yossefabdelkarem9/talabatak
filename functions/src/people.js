@@ -1,7 +1,7 @@
 import { getStorage } from 'firebase-admin/storage';
 import { logger } from 'firebase-functions/v2';
 import { add, audit, auth, callable, db, fail, id, loadConfig, now, num, str } from './firebase.js';
-import { money } from './domain.js';
+import { dayKey, money } from './domain.js';
 
 const phoneNumber = (value) => {
   const digits = str(value, 'رقم الموبايل', { max: 20 }).replace(/[\s-]/g, '');
@@ -171,6 +171,7 @@ const CONFIG_LIMITS = {
   maxStoresPerOrder: 10,
   maxActiveOrdersPerCustomer: 20,
   minBuild: 1_000_000,
+  serviceRadiusKm: 500,
 };
 
 export const adminSaveConfig = callable(['admin'], async (actor) => {
@@ -182,6 +183,10 @@ export const adminSaveConfig = callable(['admin'], async (actor) => {
     if (key in next && (!Number.isInteger(next[key]) || next[key] < 1)) {
       fail('عدد المتاجر أو الطلبات يجب أن يكون رقمًا صحيحًا.', 'invalid-argument');
     }
+  }
+  if ('serviceLatitude' in actor.data || 'serviceLongitude' in actor.data) {
+    next.serviceLatitude = num(actor.data.serviceLatitude, 'مركز التوصيل', { min: -90, max: 90 });
+    next.serviceLongitude = num(actor.data.serviceLongitude, 'مركز التوصيل', { min: -180, max: 180 });
   }
   if ('acceptingOrders' in actor.data) next.acceptingOrders = actor.data.acceptingOrders === true;
   if ('closedMessage' in actor.data) next.closedMessage = str(actor.data.closedMessage, 'الرسالة', { min: 0 });
@@ -229,6 +234,17 @@ export const adminRecordPayment = callable(['admin'], async (actor) => {
       by: actor.uid,
       createdAt: now(),
     });
+    tx.set(db.doc(`payments/${paymentId}`), {
+      accountId,
+      name: account.get('name'),
+      type: account.get('type'),
+      incoming,
+      amount,
+      note,
+      byName: actor.user.name ?? '',
+      createdAt: now(),
+    });
+    tx.set(db.doc(`stats/${dayKey()}`), { [incoming ? 'paidIn' : 'paidOut']: add(amount) }, { merge: true });
     audit(tx, actor, `payment.${data.direction}`, accountId, { amount, name: account.get('name') });
   });
 });

@@ -156,6 +156,14 @@ service cloud.firestore {
       allow read: if isAdmin();
     }
 
+    match /payments/{id} {
+      allow read: if isAdmin();
+    }
+
+    match /problems/{id} {
+      allow read: if isAdmin();
+    }
+
     match /audit_logs/{id} {
       allow read: if isAdmin();
     }

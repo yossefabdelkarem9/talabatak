@@ -1,7 +1,8 @@
 /**
- * Resets the local emulators to fresh demo data.
+ * Resets the local emulators to fresh trial data.
  * Only ever talks to the emulators, never to a real project.
- * Usage: npm run seed   (with the emulators running)
+ *   npm run seed             the stores of Tama
+ *   npm run seed -- --demo   four invented stores, for the automatic tests
  */
 process.env.FIRESTORE_EMULATOR_HOST ??= '127.0.0.1:8080';
 process.env.FIREBASE_AUTH_EMULATOR_HOST ??= '127.0.0.1:9099';
@@ -12,6 +13,9 @@ const { initializeApp } = await import('firebase-admin/app');
 const { getAuth } = await import('firebase-admin/auth');
 const { getFirestore, FieldValue } = await import('firebase-admin/firestore');
 const { DEFAULT_CONFIG } = await import('../src/domain.js');
+const STORES = process.argv.includes('--demo')
+  ? (await import('./demo.js')).DEMO_STORES
+  : (await import('./tama.js')).TAMA_STORES;
 
 initializeApp({ projectId: PROJECT });
 const auth = getAuth();
@@ -25,69 +29,32 @@ const PEOPLE = [
   { uid: 'customer2', role: 'customer', name: 'سارة العميلة', phone: '+201000000002', email: 'customer2@talabatak.test' },
   { uid: 'driver1', role: 'driver', name: 'محمود السائق', phone: '+201100000001', email: 'driver@talabatak.test' },
   { uid: 'driver2', role: 'driver', name: 'كريم السائق', phone: '+201100000002', email: 'driver2@talabatak.test' },
-  { uid: 'store1', role: 'merchant', name: 'صاحب مشويات الحارة', phone: '+201200000001', email: 'store1@talabatak.test' },
-  { uid: 'store2', role: 'merchant', name: 'صاحب بيتزا الركن', phone: '+201200000002', email: 'store2@talabatak.test' },
-  { uid: 'store3', role: 'merchant', name: 'صاحب ماركت البيت', phone: '+201200000003', email: 'store3@talabatak.test' },
-  { uid: 'store4', role: 'merchant', name: 'صاحب حلويات السكر', phone: '+201200000004', email: 'store4@talabatak.test' },
   { uid: 'admin1', role: 'admin', name: 'مدير النظام', phone: '+201500000001', email: 'admin@talabatak.test' },
+  ...STORES.map((s, i) => ({
+    uid: s.uid,
+    role: 'merchant',
+    name: `صاحب ${s.storeName}`,
+    phone: `+2012${String(i + 1).padStart(8, '0')}`, // not a real number
+    email: `${s.uid}@talabatak.test`,
+  })),
 ];
-
-// Sizes and extras of some demo products: product name → groups.
-const OPTIONS = {
-  'بيتزا مارجريتا': [
-    { name: 'الحجم', required: true, max: 1, choices: [
-      { name: 'وسط', price: 0 }, { name: 'كبير', price: 35 }, { name: 'عائلي', price: 70 } ] },
-    { name: 'إضافات', required: false, max: 3, choices: [
-      { name: 'جبنة زيادة', price: 20 }, { name: 'زيتون', price: 10 }, { name: 'فلفل حار', price: 0 } ] },
-  ],
-  'سندوتش كفتة': [
-    { name: 'إضافات', required: false, max: 2, choices: [{ name: 'طحينة', price: 5 }, { name: 'بطاطس', price: 15 }] },
-  ],
-};
 
 const CATEGORIES = [
   ['restaurants', 'مطاعم', '🍽️'],
-  ['pizza', 'بيتزا', '🍕'],
-  ['supermarket', 'سوبر ماركت', '🛒'],
-  ['sweets', 'حلويات', '🍰'],
+  ['pizza', 'بيتزا وكريب', '🍕'],
+  ['koshary', 'كشري وفول', '🥘'],
+  ['supermarket', 'ماركت', '🛒'],
   ['pharmacy', 'صيدليات', '💊'],
+  ['sweets', 'حلويات ومخبوزات', '🍰'],
+  ['cafes', 'كافيهات', '☕'],
 ];
 
-const STORES = [
-  {
-    uid: 'store1', storeName: 'مشويات الحارة', categoryIds: ['restaurants'], minimumOrder: 50, rating: 4.6,
-    reviewsCount: 120, estimatedDeliveryMinutes: 35, address: 'شارع التحرير، الدقي', latitude: 30.0385, longitude: 31.2118,
-    description: 'مشويات على الفحم وصواني عائلية', sections: ['مشويات', 'سندوتشات', 'مشروبات'],
-    products: [
-      ['كيلو كباب وكفتة', 'مشويات', 520, 480], ['ربع فرخة مشوية', 'مشويات', 95], ['نص كيلو كفتة', 'مشويات', 210],
-      ['سندوتش كفتة', 'سندوتشات', 55], ['سندوتش شيش طاووق', 'سندوتشات', 65, 55], ['بيبسي', 'مشروبات', 15],
-    ],
-  },
-  {
-    uid: 'store2', storeName: 'بيتزا الركن', categoryIds: ['pizza', 'restaurants'], minimumOrder: 0, rating: 4.4,
-    reviewsCount: 85, estimatedDeliveryMinutes: 30, address: 'شارع جامعة الدول، المهندسين', latitude: 30.0520, longitude: 31.2001,
-    description: 'بيتزا إيطالي وشرقي', sections: ['بيتزا', 'مكرونة'],
-    products: [
-      ['بيتزا مارجريتا', 'بيتزا', 110], ['بيتزا مشكل جبن', 'بيتزا', 145, 125], ['بيتزا سجق', 'بيتزا', 140],
-      ['مكرونة بشاميل', 'مكرونة', 85],
-    ],
-  },
-  {
-    uid: 'store3', storeName: 'ماركت البيت', categoryIds: ['supermarket'], minimumOrder: 0, rating: 4.1,
-    reviewsCount: 40, estimatedDeliveryMinutes: 25, address: 'شارع مصدق، الدقي', latitude: 30.0415, longitude: 31.2050,
-    description: 'كل طلبات البيت', sections: ['ألبان', 'بقالة'],
-    products: [
-      ['لبن كامل الدسم 1 لتر', 'ألبان', 45], ['جبنة بيضاء 500 جم', 'ألبان', 80, 70], ['أرز 1 كيلو', 'بقالة', 38],
-      ['زيت 1 لتر', 'بقالة', 90],
-    ],
-  },
-  {
-    uid: 'store4', storeName: 'حلويات السكر', categoryIds: ['sweets'], minimumOrder: 0, rating: 4.8,
-    reviewsCount: 210, estimatedDeliveryMinutes: 30, address: 'شارع سوريا، المهندسين', latitude: 30.0560, longitude: 31.2045,
-    description: 'حلويات شرقية وغربية', sections: ['شرقي', 'غربي'],
-    products: [['كنافة بالمانجو', 'شرقي', 120], ['بسبوسة 1 كيلو', 'شرقي', 160, 140], ['تشيز كيك', 'غربي', 75]],
-  },
-];
+// Writing thousands of products would wake the search functions once for each,
+// so they rest while the data is written and the index is written at the end.
+const HUB = process.env.FIREBASE_EMULATOR_HUB ?? '127.0.0.1:4400';
+const triggers = (state) =>
+  fetch(`http://${HUB}/functions/${state}BackgroundTriggers`, { method: 'PUT' }).catch(() => {});
+await triggers('disable');
 
 const wipe = (url) => fetch(url, { method: 'DELETE', headers: { Authorization: 'Bearer owner' } });
 await Promise.all([
@@ -95,10 +62,12 @@ await Promise.all([
   wipe(`http://${process.env.FIREBASE_AUTH_EMULATOR_HOST}/emulator/v1/projects/${PROJECT}/accounts`),
 ]);
 
-for (const { uid, email, name, role } of PEOPLE) {
-  await auth.createUser({ uid, email, password: PASSWORD, displayName: name, emailVerified: true });
-  if (role !== 'customer') await auth.setCustomUserClaims(uid, { role });
-}
+await Promise.all(
+  PEOPLE.map(async ({ uid, email, name, role }) => {
+    await auth.createUser({ uid, email, password: PASSWORD, displayName: name, emailVerified: true });
+    if (role !== 'customer') await auth.setCustomUserClaims(uid, { role });
+  }),
+);
 
 const writer = db.bulkWriter();
 writer.set(db.doc('config/app'), { ...DEFAULT_CONFIG, supportPhone: '+201500000001' });
@@ -127,19 +96,29 @@ for (const { uid, products, ...store } of STORES) {
     ...store, ownerUid: uid, phone: PEOPLE.find((p) => p.uid === uid).phone, logo: '', coverImage: '',
     isOpen: true, isApproved: true, createdAt: now,
   });
-  products.forEach(([name, section, price, discountPrice = null], i) =>
+  products.forEach((product, i) =>
     writer.set(ref.collection('products').doc(`p${i + 1}`), {
-      name, section, price, discountPrice, description: '', imageUrl: '', isAvailable: true, sortOrder: i,
-      options: OPTIONS[name] ?? [], createdAt: now, updatedAt: now,
+      ...product, description: '', imageUrl: '', isAvailable: true, sortOrder: i, createdAt: now, updatedAt: now,
     }),
   );
 }
+writer.set(db.doc('search/index'), {
+  stores: Object.fromEntries(
+    STORES.map(({ uid, storeName, products }) => [
+      uid,
+      { name: storeName, products: Object.fromEntries(products.map((p, i) => [`p${i + 1}`, p.name])) },
+    ]),
+  ),
+});
 writer.set(db.doc('users/customer1/addresses/home'), {
-  userId: 'customer1', label: 'المنزل', addressLine1: '12 شارع نوال', area: 'الدقي', city: 'الجيزة',
-  buildingNumber: '12', floor: '3', apartment: '8', landmark: 'بجوار المدرسة', latitude: 30.0444, longitude: 31.2100,
+  userId: 'customer1', label: 'المنزل', addressLine1: 'شارع الجمهورية', area: 'وسط البلد', city: 'طما',
+  buildingNumber: '12', floor: '3', apartment: '8', landmark: 'بجوار المدرسة', latitude: 26.9075, longitude: 31.4345,
   isDefault: true, createdAt: now, updatedAt: now,
 });
 await writer.close();
+await triggers('enable');
 
-console.log('تم تجهيز البيانات التجريبية. كلمة المرور لكل الحسابات:', PASSWORD);
-for (const p of PEOPLE) console.log(`  ${p.role.padEnd(9)} ${p.email}`);
+const count = STORES.reduce((sum, s) => sum + s.products.length, 0);
+console.log(`تم تجهيز ${STORES.length} متجر و${count} صنف. كلمة المرور لكل الحسابات: ${PASSWORD}`);
+for (const p of PEOPLE.slice(0, 10)) console.log(`  ${p.role.padEnd(9)} ${p.email.padEnd(28)} ${p.name}`);
+if (STORES.length > 5) console.log(`  ... store6 ... store${STORES.length}@talabatak.test`);

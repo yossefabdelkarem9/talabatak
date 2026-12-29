@@ -1,19 +1,22 @@
 // Serves the built web app for testing several people side by side.
 //
-// A browser keeps one sign-in per address, so each person gets a port of
-// their own. http://localhost:8100 shows them all in one page.
+// A browser keeps one sign-in per address and opens at most 6 connections to
+// each host, and every open app holds one or two to the database. So each
+// person gets a host name of their own; browsers send every *.localhost name
+// to this computer.
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { extname, join, normalize, sep } from 'node:path';
 
-export const WEB_PAGE = 'http://localhost:8100';
+const SITE = 'talabatak.localhost';
+export const WEB_PAGE = `http://${SITE}:8100`;
 
 const PEOPLE = [
-  { port: 8101, title: 'العميل', email: 'customer@talabatak.test' },
-  { port: 8102, title: 'المتجر: بيتزا الركن', email: 'store2@talabatak.test' },
-  { port: 8103, title: 'السائق', email: 'driver@talabatak.test' },
-  { port: 8104, title: 'الأدمن', email: 'admin@talabatak.test' },
-  { port: 8105, title: 'متجر تاني: ماركت البيت', email: 'store3@talabatak.test', extra: true },
+  { port: 8101, host: 'customer', title: 'العميل', email: 'customer@talabatak.test' },
+  { port: 8102, host: 'store', title: 'المتجر: بيتزا الركن', email: 'store2@talabatak.test' },
+  { port: 8103, host: 'driver', title: 'السائق', email: 'driver@talabatak.test' },
+  { port: 8104, host: 'admin', title: 'الأدمن', email: 'admin@talabatak.test' },
+  { port: 8105, host: 'store-b', title: 'متجر تاني: ماركت البيت', email: 'store3@talabatak.test', extra: true },
 ];
 
 const TYPES = {
@@ -39,7 +42,7 @@ const page = `<!doctype html>
 </style></head><body>
 ${PEOPLE.map((p) => `<section ${p.extra ? 'id="extra" hidden' : ''}><header><h2>${p.title}</h2>
 <button data-copy="${p.email}">${p.email}</button><button data-copy="Test@1234">Test@1234</button></header>
-<iframe ${p.extra ? 'data-src' : 'src'}="http://localhost:${p.port}/" title="${p.title}"
+<iframe ${p.extra ? 'data-src' : 'src'}="http://${p.host}.${SITE}:${p.port}/" title="${p.title}"
   allow="geolocation; clipboard-read; clipboard-write"></iframe></section>`).join('\n')}
 <button id="more">+ متجر تاني</button>
 <script>
@@ -53,6 +56,20 @@ ${PEOPLE.map((p) => `<section ${p.extra ? 'id="extra" hidden' : ''}><header><h2>
   };
 </script></body></html>`;
 
+// With a saved sign-in, the Firebase library asks Google's live server about it
+// while loading, before the app can point it to the emulator, and from then on
+// it refuses to switch: every sign-in after a refresh failed. Sending those
+// requests to the emulator from the first moment avoids that.
+const AUTH_TO_EMULATOR = `<script>
+  (() => {
+    const live = /^https:\\/\\/((identitytoolkit|securetoken)\\.googleapis\\.com\\/)/;
+    const local = (url) => String(url).replace(live, 'http://' + location.hostname + ':9099/$1');
+    const send = window.fetch;
+    window.fetch = (input, init) =>
+      input instanceof Request ? send(live.test(input.url) ? new Request(local(input.url), input) : input, init) : send(local(input), init);
+  })();
+</script>`;
+
 /** Starts all the addresses. Only this computer can open them. */
 export async function serveWeb(folder) {
   const send = (res, status, type, body) =>
@@ -63,7 +80,8 @@ export async function serveWeb(folder) {
       const path = decodeURIComponent(new URL(req.url, WEB_PAGE).pathname);
       const file = normalize(join(folder, path === '/' ? 'index.html' : path));
       if (!file.startsWith(folder + sep)) return send(res, 403, 'text/plain', '');
-      const body = await readFile(file);
+      let body = await readFile(file);
+      if (path === '/' || path === '/index.html') body = String(body).replace('<head>', () => '<head>' + AUTH_TO_EMULATOR);
       send(res, 200, TYPES[extname(file)] ?? 'application/octet-stream', body);
     } catch {
       send(res, 404, 'text/plain', 'Not found');
@@ -73,6 +91,10 @@ export async function serveWeb(folder) {
     new Promise((resolve, reject) =>
       createServer(handler).on('error', reject).listen(port, '127.0.0.1', resolve),
     );
-  await listen(8100, (_, res) => send(res, 200, TYPES['.html'], page));
+  await listen(8100, (req, res) =>
+    req.headers.host?.startsWith(SITE)
+      ? send(res, 200, TYPES['.html'], page)
+      : res.writeHead(302, { Location: WEB_PAGE }).end(),
+  );
   await Promise.all(PEOPLE.map((p) => listen(p.port, app)));
 }

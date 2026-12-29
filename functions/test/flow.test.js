@@ -270,3 +270,124 @@ test('emergency stop, opening hours and staff corrections', async () => {
   await assert.rejects(admin.call('adminUpdateStaff', { uid: 'customer1', name: 'سس', phone: '01200000003' }), /ليس حساب عمل/);
   await assert.rejects(store.s3.call('adminUpdateStaff', { uid, name: 'سس', phone: '01200000003' }), /صلاحية/);
 });
+
+const propose = (s, orderId, changes, extra = {}) => {
+  const changeId = newId();
+  return s.call('proposeChange', { orderId, changeId, changes, ...extra }).then(() => changeId);
+};
+const answer = (orderId, merchantId, changeId, accept) =>
+  customer.call('answerChange', { orderId, merchantId, changeId, accept });
+
+test('missing item: the store proposes, the customer accepts, the store is paid the new total', async () => {
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date());
+  const start = (await admin.read(`stats/${today}`)) ?? {};
+  // store3: 2 milk (45), 1 rice (38); store2: one pizza (110)
+  const id = await place([line('store3', 'p1', 2), line('store3', 'p3'), line('store2', 'p1')], 128 + 110 + 15);
+  await assert.rejects(propose(store.s2, id, [{ index: 0, action: 'remove' }]), /لا يتبقى/);
+  await assert.rejects(propose(store.s4, id, [{ index: 0, action: 'remove' }]), /غير موجود/);
+  await assert.rejects(propose(store.s3, id, [{ index: 0, action: 'replace', productId: 'nope', quantity: 1 }]), /البديل/);
+  const changeId = await propose(
+    store.s3, id,
+    [{ index: 0, action: 'quantity', quantity: 1 }, { index: 1, action: 'replace', productId: 'p4', quantity: 1 }],
+    { note: 'الأرز خلص', soldOut: true },
+  );
+  let o = await customer.read(`orders/${id}`);
+  assert.deepEqual([o.total, o.changes.store3.subtotal, o.changes.store3.note], [253, 135, 'الأرز خلص']);
+  assert.equal((await store.s3.read(`sub_orders/${id}_store3`)).change.id, changeId);
+  assert.equal((await customer.read('merchants/store3/products/p3')).isAvailable, false, 'marked as sold out');
+  assert.equal((await customer.read('merchants/store3/products/p1')).isAvailable, true);
+  await updateDoc(doc(store.s3.db, 'merchants/store3/products/p3'), { isAvailable: true });
+
+  await assert.rejects(act(store.s3, id, 'accept'), /انتظر رد العميل/);
+  await assert.rejects(propose(store.s3, id, [{ index: 0, action: 'remove' }]), /ينتظر رد العميل/);
+  await assert.rejects(answer(id, 'store3', 'other', true), /لم يعد قائمًا/);
+  await assert.rejects(store.s3.call('answerChange', { orderId: id, merchantId: 'store3', changeId, accept: true }), /غير موجود/);
+  await answer(id, 'store3', changeId, true);
+  await assert.rejects(answer(id, 'store3', changeId, false), /لم يعد قائمًا/);
+
+  o = await customer.read(`orders/${id}`);
+  assert.deepEqual([o.stores.store3.status, o.subtotal, o.total], ['preparing', 245, 260]);
+  assert.deepEqual(o.stores.store3.items.map((i) => i.quantity), [1, 1]);
+  assert.deepEqual(o.changes, {});
+  const sub = await store.s3.read(`sub_orders/${id}_store3`);
+  assert.deepEqual([sub.subtotal, sub.change, sub.status], [135, null, 'preparing']);
+
+  const before = await store.s3.read('accounts/store3');
+  await act(store.s2, id, 'accept');
+  await driver.call('acceptDelivery', { orderId: id });
+  for (const s of ['s2', 's3']) {
+    await act(store[s], id, 'ready');
+    await driver.call('pickUpFromStore', { orderId: id, merchantId: store[s].uid });
+  }
+  await driver.call('completeDelivery', { orderId: id });
+  assert.equal((await store.s3.read('accounts/store3')).balance - before.balance, 135);
+
+  const end = await admin.read(`stats/${today}`);
+  assert.equal(end.orders - (start.orders ?? 0), 1);
+  assert.equal(end.sales - (start.sales ?? 0), 245);
+  assert.ok(end.placed > (start.placed ?? 0));
+  assert.equal(end.stores.store3.name, 'ماركت البيت');
+  assert.equal((await store.s3.read(`accounts/store3/days/${today}`)).products.p4.name, 'زيت 1 لتر');
+});
+
+test('the customer refuses a change: that store leaves, the rest goes on', async () => {
+  const id = await place([line('store3', 'p1', 2), line('store2', 'p1')], 90 + 110 + 15);
+  await act(store.s3, id, 'accept');
+  let changeId = await propose(store.s3, id, [{ index: 0, action: 'quantity', quantity: 1 }]); // found out while preparing
+  await store.s3.call('withdrawChange', { orderId: id });
+  await assert.rejects(answer(id, 'store3', changeId, true), /لم يعد قائمًا/);
+  changeId = await propose(store.s3, id, [{ index: 0, action: 'quantity', quantity: 1 }]);
+  await answer(id, 'store3', changeId, false);
+  const o = await customer.read(`orders/${id}`);
+  assert.deepEqual([o.stores.store3.status, o.total, o.active], ['rejected', 125, true]);
+  assert.match(o.rejections.store3, /رفض العميل/);
+  await customer.call('cancelOrder', { orderId: id });
+
+  // The only store of the order: the whole order ends and its driver is free.
+  const alone = await place([line('store3', 'p1', 2)], 105);
+  await act(store.s3, alone, 'accept');
+  await driver.call('acceptDelivery', { orderId: alone });
+  await answer(alone, 'store3', await propose(store.s3, alone, [{ index: 0, action: 'quantity', quantity: 1 }]), false);
+  assert.equal((await customer.read(`orders/${alone}`)).status, 'rejected');
+  assert.equal((await driver.read('drivers/driver1')).activeOrderId, null);
+});
+
+test('"just remove what is missing" needs no answer, a substitute still does', async () => {
+  const id = await place([line('store3', 'p1', 2), line('store3', 'p4')], 90 + 90 + 15, { ifMissing: 'remove' });
+  await propose(store.s3, id, [{ index: 1, action: 'remove' }]);
+  let o = await customer.read(`orders/${id}`);
+  assert.deepEqual([o.total, o.stores.store3.status, o.openToDrivers], [105, 'preparing', true]);
+  await propose(store.s3, id, [{ index: 0, action: 'replace', productId: 'p4', quantity: 1 }]);
+  o = await customer.read(`orders/${id}`);
+  assert.ok(o.changes.store3);
+  await admin.call('adminOrderAction', { orderId: id, action: 'cancel', reason: 'تجربة' });
+  assert.deepEqual((await customer.read(`orders/${id}`)).changes, {});
+});
+
+test('preparation time, problems, service area, payments list', async () => {
+  const id = await place([line('store3', 'p1')], 60);
+  await store.s3.call('merchantOrderAction', { orderId: id, action: 'accept', minutes: 20 });
+  const at = async () => (await customer.read(`orders/${id}`)).stores.store3.readyAt.toMillis() - Date.now();
+  assert.ok(Math.abs((await at()) - 20 * 60_000) < 20_000);
+  await store.s3.call('merchantDelay', { orderId: id, minutes: 40 });
+  assert.ok((await at()) > 39 * 60_000);
+  await assert.rejects(store.s2.call('merchantDelay', { orderId: id, minutes: 5 }), /تغيّرت/);
+
+  await assert.rejects(store.s2.call('reportProblem', { orderId: id, text: 'مشكلة' }), /غير موجود/);
+  await store.s3.call('reportProblem', { orderId: id, text: 'العميل لا يرد' });
+  assert.equal((await admin.read(`problems/${id}_store3`)).open, true);
+  await assert.rejects(customer.read(`problems/${id}_store3`), /permission/i);
+  await admin.call('adminResolveProblem', { problemId: `${id}_store3` });
+  assert.equal((await admin.read(`problems/${id}_store3`)).open, false);
+  await admin.call('adminOrderAction', { orderId: id, action: 'cancel', reason: 'تجربة' });
+
+  await admin.call('adminSaveConfig', { serviceLatitude: 30.04, serviceLongitude: 31.23 });
+  await assert.rejects(place([line('store3', 'p1')], 60), /خارج نطاق التوصيل/);
+  await admin.call('adminSaveConfig', { serviceLatitude: 26.9056, serviceLongitude: 31.4359 });
+
+  const paymentId = newId();
+  await admin.call('adminRecordPayment', { accountId: 'store3', paymentId, amount: 5, direction: 'out' });
+  const payment = await admin.read(`payments/${paymentId}`);
+  assert.deepEqual([payment.name, payment.incoming, payment.amount], ['ماركت البيت', false, 5]);
+  await assert.rejects(store.s3.read(`payments/${paymentId}`), /permission/i);
+});

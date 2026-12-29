@@ -53,6 +53,8 @@ test('every query the app runs is allowed', async () => {
   await run(admin, 'orders', where('active', '==', true), orderBy('createdAt', 'desc'));
   await run(admin, 'users', where('role', '==', 'customer'), orderBy('createdAt', 'desc'));
   await run(admin, 'audit_logs', orderBy('createdAt', 'desc'));
+  await run(admin, 'payments', orderBy('createdAt', 'desc'));
+  await run(admin, 'problems', where('open', '==', true));
 });
 
 test('a store edits only its own menu, with valid prices', async () => {

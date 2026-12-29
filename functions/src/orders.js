@@ -1,11 +1,15 @@
-import { FieldValue } from 'firebase-admin/firestore';
+import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import {
   ORDER,
   STORE,
+  applyChanges,
+  cairoHour,
   dayKey,
   isFinished,
   isOpenToDrivers,
   isStoreOpen,
+  itemsTotal,
+  kmBetween,
   money,
   orderStatus,
   pickOptions,
@@ -27,12 +31,15 @@ async function readOrder(tx, orderId) {
 
 /**
  * Applies new store statuses to an order and writes the order and the stores'
- * own copies together, so all parties always see the same thing.
+ * own copies together, so all parties always see the same thing. [patches] are
+ * other fields of a store to change with it, like its items.
  */
-function writeStores(tx, orderId, order, statuses, config, extra = {}) {
+function writeStores(tx, orderId, order, statuses, config, extra = {}, patches = {}) {
   const stores = { ...order.stores };
+  const changes = { ...order.changes };
   for (const [merchantId, status] of Object.entries(statuses)) {
-    stores[merchantId] = { ...stores[merchantId], status };
+    stores[merchantId] = { ...stores[merchantId], ...patches[merchantId], status };
+    delete changes[merchantId]; // any step answers or outdates a proposed change
   }
   const driverId = 'driverId' in extra ? extra.driverId : order.driverId;
   const status = extra.status ?? orderStatus(stores);
@@ -44,6 +51,7 @@ function writeStores(tx, orderId, order, statuses, config, extra = {}) {
     ...extra,
     ...amounts,
     stores,
+    changes,
     status,
     active: !finished,
     openToDrivers: !finished && isOpenToDrivers(stores, driverId),
@@ -52,13 +60,26 @@ function writeStores(tx, orderId, order, statuses, config, extra = {}) {
   });
   for (const [merchantId, storeStatus] of Object.entries(statuses)) {
     tx.update(subOrderRef(orderId, merchantId), {
+      ...patches[merchantId],
       status: storeStatus,
-      active: storeStatus === STORE.preparing || storeStatus === STORE.ready,
+      active: ACTIVE_FOR_STORE.has(storeStatus),
+      change: null,
       updatedAt: now(),
     });
   }
-  return { ...order, ...extra, ...amounts, stores, status };
+  if (status === ORDER.cancelled || status === ORDER.rejected) {
+    countFailure(tx, order, extra.cancelledBy ?? 'store');
+  }
+  return { ...order, ...extra, ...amounts, stores, changes, status };
 }
+
+const ACTIVE_FOR_STORE = new Set([STORE.received, STORE.preparing, STORE.ready]);
+
+/** Totals of today, one document a day: the admin's reports read only these. */
+const countToday = (tx, values, day = dayKey()) => tx.set(db.doc(`stats/${day}`), values, { merge: true });
+
+const countFailure = (tx, order, by) =>
+  countToday(tx, { failed: add(1), failedSales: add(order.subtotal), failedBy: { [by]: add(1) } });
 
 /** Marks every store that has not finished as cancelled. */
 const cancelAll = (order) =>
@@ -131,6 +152,21 @@ function check(rule) {
   }
 }
 
+/** One line of an order, priced from the product itself. */
+function orderItem(product, { productId, quantity, options: selection, notes = '' }) {
+  const options = check(() => pickOptions(product, selection));
+  return {
+    productId,
+    name: product.name,
+    imageUrl: product.imageUrl ?? '',
+    price: money(unitPrice(product) + options.price),
+    quantity,
+    options: options.names,
+    selection, // lets the customer order the same again
+    notes,
+  };
+}
+
 const fullAddress = (a) =>
   [
     a.addressLine1,
@@ -154,6 +190,8 @@ export const createOrder = callable(['customer'], async ({ uid, user, data }) =>
   const lines = readLines(data.items);
   const expectedTotal = num(data.expectedTotal, 'الإجمالي');
   const note = typeof data.note === 'string' ? data.note.trim().slice(0, 300) : '';
+  // What to do when an item turns out to be missing.
+  const ifMissing = data.ifMissing === 'remove' ? 'remove' : 'ask';
   const merchantIds = [...new Set(lines.map((l) => l.merchantId))];
 
   const result = await db.runTransaction(async (tx) => {
@@ -179,6 +217,14 @@ export const createOrder = callable(['customer'], async ({ uid, user, data }) =>
     }
     const address = (await tx.get(db.doc(`users/${uid}/addresses/${addressId}`))).data();
     if (!address) fail('عنوان التوصيل غير موجود.');
+    if (config.serviceRadiusKm > 0) {
+      const km = kmBetween(address.latitude, address.longitude, config.serviceLatitude, config.serviceLongitude);
+      if (km > config.serviceRadiusKm) {
+        fail('عنوانك خارج نطاق التوصيل. راجع مكان الدبوس على الخريطة أو اختر عنوانًا آخر.', 'failed-precondition', {
+          reason: 'out-of-area',
+        });
+      }
+    }
     const phone = user.phone;
     if (!phone) fail('أضف رقم موبايلك من الملف الشخصي قبل الطلب.');
 
@@ -207,20 +253,9 @@ export const createOrder = callable(['customer'], async ({ uid, user, data }) =>
     lines.forEach((line, i) => {
       const p = products[i].data();
       if (!p || p.isAvailable === false) fail(`${p?.name ?? 'أحد الأصناف'} غير متاح الآن.`);
-      const options = check(() => pickOptions(p, line.options));
-      const price = money(unitPrice(p) + options.price);
       const store = stores[line.merchantId];
-      store.items.push({
-        productId: line.productId,
-        name: p.name,
-        imageUrl: p.imageUrl ?? '',
-        price,
-        quantity: line.quantity,
-        options: options.names,
-        selection: line.options, // lets the customer order the same again
-        notes: line.notes,
-      });
-      store.subtotal = money(store.subtotal + price * line.quantity);
+      store.items.push(orderItem(p, line));
+      store.subtotal = itemsTotal(store.items);
     });
     for (const snap of merchants) {
       const minimum = snap.get('minimumOrder') ?? 0;
@@ -246,6 +281,8 @@ export const createOrder = callable(['customer'], async ({ uid, user, data }) =>
       stores,
       ...amounts,
       note,
+      ifMissing,
+      changes: {},
       paymentMethod: 'cash',
       status: ORDER.received,
       active: true,
@@ -278,6 +315,7 @@ export const createOrder = callable(['customer'], async ({ uid, user, data }) =>
         code,
         customerName,
         note,
+        ifMissing,
         items: stores[merchantId].items,
         subtotal: stores[merchantId].subtotal,
         status: STORE.received,
@@ -287,6 +325,7 @@ export const createOrder = callable(['customer'], async ({ uid, user, data }) =>
         updatedAt: now(),
       });
     }
+    countToday(tx, { placed: add(1), hours: { [cairoHour()]: add(1) } });
     return { created: true, code };
   });
 
@@ -368,6 +407,10 @@ export const rateOrder = callable(['customer'], async ({ uid, user, data }) => {
 
 // ─── Merchant ───────────────────────────────────────────────────────────────
 
+const waitingForCustomer = (order, merchantId) => Boolean(order.changes?.[merchantId]);
+
+const inMinutes = (minutes) => Timestamp.fromMillis(Date.now() + minutes * 60_000);
+
 const MERCHANT_STEPS = {
   accept: { from: [STORE.received], to: STORE.preparing },
   ready: { from: [STORE.preparing], to: STORE.ready },
@@ -379,6 +422,8 @@ export const merchantOrderAction = callable(['merchant'], async ({ uid, data }) 
   const step = MERCHANT_STEPS[data.action];
   if (!step) fail('إجراء غير معروف.', 'invalid-argument');
   const reason = data.action === 'reject' ? str(data.reason, 'سبب الرفض', { max: 200 }) : null;
+  const minutes =
+    data.action === 'accept' && data.minutes != null ? num(data.minutes, 'وقت التجهيز', { min: 1, max: 240 }) : null;
 
   const { before, after } = await db.runTransaction(async (tx) => {
     const before = await readOrder(tx, orderId);
@@ -387,6 +432,9 @@ export const merchantOrderAction = callable(['merchant'], async ({ uid, data }) 
     if (!before.active || !step.from.includes(store.status)) {
       fail('تغيّرت حالة الطلب بالفعل.');
     }
+    if (data.action !== 'reject' && waitingForCustomer(before, uid)) {
+      fail('انتظر رد العميل على التعديل، أو تراجع عنه أولًا.');
+    }
     const config = await loadConfig(tx);
     const stores = { ...before.stores, [uid]: { ...store, status: step.to } };
     const finished = orderStatus(stores) === ORDER.rejected;
@@ -394,7 +442,8 @@ export const merchantOrderAction = callable(['merchant'], async ({ uid, data }) 
     if (reason) extra[`rejections.${uid}`] = reason;
     const driverRef = before.driverId && db.doc(`drivers/${before.driverId}`);
     if (finished && driverRef) tx.update(driverRef, { activeOrderId: null });
-    const after = writeStores(tx, orderId, before, { [uid]: step.to }, config, extra);
+    const patches = minutes ? { [uid]: { readyAt: inMinutes(minutes) } } : {};
+    const after = writeStores(tx, orderId, before, { [uid]: step.to }, config, extra, patches);
     return { before, after };
   });
 
@@ -404,7 +453,7 @@ export const merchantOrderAction = callable(['merchant'], async ({ uid, data }) 
 
   const name = after.stores[uid].name;
   const message = {
-    accept: `بدأ ${name} تجهيز طلبك`,
+    accept: `بدأ ${name} تجهيز طلبك${minutes ? `، جاهز خلال ${minutes} دقيقة تقريبًا` : ''}`,
     ready: `طلبك من ${name} جاهز`,
     reject: `اعتذر ${name} عن الطلب: ${reason}`,
   }[data.action];
@@ -413,6 +462,194 @@ export const merchantOrderAction = callable(['merchant'], async ({ uid, data }) 
     await notify([after.driverId], `طلب ${after.code}`, message.replace('طلبك', 'الطلب'), { orderId });
   }
   if (!before.openToDrivers) await notifyDrivers(orderId, after);
+});
+
+/** The store needs more time than it said. */
+export const merchantDelay = callable(['merchant'], async ({ uid, data }) => {
+  const orderId = id(data.orderId);
+  const minutes = num(data.minutes, 'وقت التجهيز', { min: 1, max: 240 });
+  const order = await db.runTransaction(async (tx) => {
+    const order = await readOrder(tx, orderId);
+    if (!order.active || order.stores[uid]?.status !== STORE.preparing) fail('تغيّرت حالة الطلب بالفعل.');
+    const readyAt = inMinutes(minutes);
+    tx.update(orderRef(orderId), { [`stores.${uid}.readyAt`]: readyAt, updatedAt: now() });
+    tx.update(subOrderRef(orderId, uid), { readyAt, updatedAt: now() });
+    return order;
+  });
+  await notify(
+    [order.userId, order.driverId],
+    `طلب ${order.code}`,
+    `${order.stores[uid].name} يحتاج ${minutes} دقيقة لتجهيز الطلب`,
+    { orderId },
+  );
+});
+
+// ─── Missing items: the store proposes, the customer decides ────────────────
+
+function readChanges(raw) {
+  if (!Array.isArray(raw) || raw.length === 0 || raw.length > 60) fail('اختر الصنف الناقص أولًا.', 'invalid-argument');
+  return raw.map((c) => {
+    const index = num(c?.index, 'الصنف', { max: 60 });
+    if (c.action === 'remove') return { index, action: 'remove' };
+    const quantity = num(c.quantity, 'الكمية', { min: 1, max: 50 });
+    if (!Number.isInteger(quantity)) fail('الكمية غير صحيحة.', 'invalid-argument');
+    if (c.action === 'quantity') return { index, action: 'quantity', quantity };
+    if (c.action !== 'replace') fail('التعديل غير معروف.', 'invalid-argument');
+    return { index, action: 'replace', quantity, productId: id(c.productId, 'البديل'), options: readOptions(c.options) };
+  });
+}
+
+/**
+ * Something in the order is missing. Every price is read from the store's own
+ * menu. A customer who chose "just remove what is missing" is not asked again
+ * for removals; a substitute always needs a yes.
+ */
+export const proposeChange = callable(['merchant'], async ({ uid, data }) => {
+  const orderId = id(data.orderId);
+  const changeId = id(data.changeId, 'رقم التعديل');
+  const wanted = readChanges(data.changes);
+  const note = typeof data.note === 'string' ? data.note.trim().slice(0, 200) : '';
+  const products = db.collection(`merchants/${uid}/products`);
+
+  const result = await db.runTransaction(async (tx) => {
+    const order = await readOrder(tx, orderId);
+    const store = order.stores[uid];
+    if (!store) fail('الطلب غير موجود.', 'not-found');
+    if (order.changes?.[uid]?.id === changeId) return null; // retried request
+    if (!order.active || ![STORE.received, STORE.preparing].includes(store.status)) {
+      fail('لا يمكن تعديل الطلب في حالته الحالية.');
+    }
+    if (waitingForCustomer(order, uid)) fail('يوجد تعديل ينتظر رد العميل بالفعل.');
+    const substitutes = wanted.filter((c) => c.action === 'replace');
+    const found = substitutes.length ? await tx.getAll(...substitutes.map((c) => products.doc(c.productId))) : [];
+    const config = await loadConfig(tx);
+
+    const changes = wanted.map((c) => {
+      const item = store.items[c.index];
+      const base = { index: c.index, action: c.action, name: item?.name ?? '', was: item?.quantity ?? 0 };
+      if (c.action === 'remove') return base;
+      if (c.action === 'quantity') return { ...base, quantity: c.quantity };
+      const product = found[substitutes.indexOf(c)].data();
+      if (!product || product.isAvailable === false) fail('الصنف البديل غير متاح في المنيو.');
+      return { ...base, item: orderItem(product, c) };
+    });
+    const items = check(() => applyChanges(store.items, changes));
+    const subtotal = itemsTotal(items);
+
+    const approved = order.ifMissing === 'remove' && substitutes.length === 0;
+    if (approved) {
+      const after = writeStores(tx, orderId, order, { [uid]: STORE.preparing }, config, {}, { [uid]: { items, subtotal } });
+      return { before: order, after, approved };
+    }
+    const change = { id: changeId, changes, items, subtotal, note, createdAt: Timestamp.now() };
+    tx.update(orderRef(orderId), { [`changes.${uid}`]: change, updatedAt: now() });
+    tx.update(subOrderRef(orderId, uid), { change, updatedAt: now() });
+    return { before: order, after: order, approved };
+  });
+  if (!result) return;
+
+  if (data.soldOut === true) {
+    // The rest of the customers should not order what is not there.
+    const { items } = result.before.stores[uid];
+    const missing = wanted.filter((c) => c.action !== 'quantity').map((c) => items[c.index].productId);
+    await Promise.allSettled(
+      [...new Set(missing)].map((p) => products.doc(p).update({ isAvailable: false, updatedAt: now() })),
+    );
+  }
+  const { before, after, approved } = result;
+  await notify(
+    [after.userId],
+    `طلب ${after.code}`,
+    approved
+      ? `${after.stores[uid].name} حذف الأصناف الناقصة كما اخترت. الإجمالي الآن ${after.total} ج.م`
+      : `صنف ناقص عند ${after.stores[uid].name}. راجع التعديل ووافق أو ارفض`,
+    { orderId },
+  );
+  if (approved && !before.openToDrivers) await notifyDrivers(orderId, after);
+});
+
+/** The store found the item after all. */
+export const withdrawChange = callable(['merchant'], async ({ uid, data }) => {
+  const orderId = id(data.orderId);
+  await db.runTransaction(async (tx) => {
+    const order = await readOrder(tx, orderId);
+    if (!waitingForCustomer(order, uid)) fail('رد العميل على التعديل بالفعل.');
+    tx.update(orderRef(orderId), { [`changes.${uid}`]: FieldValue.delete(), updatedAt: now() });
+    tx.update(subOrderRef(orderId, uid), { change: null, updatedAt: now() });
+  });
+});
+
+/**
+ * Yes: the store prepares the changed items. No: this store leaves the order
+ * and the other stores carry on.
+ */
+export const answerChange = callable(['customer'], async ({ uid, data }) => {
+  const orderId = id(data.orderId);
+  const merchantId = id(data.merchantId, 'المتجر');
+  const changeId = id(data.changeId, 'رقم التعديل');
+  if (typeof data.accept !== 'boolean') fail('اختر الموافقة أو الرفض.', 'invalid-argument');
+
+  const { before, after } = await db.runTransaction(async (tx) => {
+    const before = await readOrder(tx, orderId);
+    if (before.userId !== uid) fail('الطلب غير موجود.', 'not-found');
+    const change = before.changes?.[merchantId];
+    if (!before.active || change?.id !== changeId) fail('هذا التعديل لم يعد قائمًا. راجع الطلب.');
+    const config = await loadConfig(tx);
+    if (data.accept) {
+      const patches = { [merchantId]: { items: change.items, subtotal: change.subtotal } };
+      return {
+        before,
+        after: writeStores(tx, orderId, before, { [merchantId]: STORE.preparing }, config, {}, patches),
+      };
+    }
+    const stores = { ...before.stores, [merchantId]: { ...before.stores[merchantId], status: STORE.rejected } };
+    if (orderStatus(stores) === ORDER.rejected && before.driverId) {
+      tx.update(db.doc(`drivers/${before.driverId}`), { activeOrderId: null });
+    }
+    const extra = {
+      [`rejections.${merchantId}`]: 'رفض العميل التعديل',
+      ...(orderStatus(stores) === ORDER.rejected ? { cancelledBy: 'customer' } : {}),
+    };
+    return { before, after: writeStores(tx, orderId, before, { [merchantId]: STORE.rejected }, config, extra) };
+  });
+
+  if (after.status === ORDER.onTheWay) await openTracking(orderId, after);
+  await notify(
+    [merchantId, after.driverId],
+    `طلب ${after.code}`,
+    data.accept ? 'وافق العميل على التعديل. ابدأ التجهيز' : `رفض العميل التعديل، أُلغي طلب ${after.stores[merchantId].name}`,
+    { orderId },
+  );
+  if (!before.openToDrivers) await notifyDrivers(orderId, after);
+});
+
+// ─── Problems: a store or a driver calls the admin for help ─────────────────
+
+export const reportProblem = callable(['merchant', 'driver'], async ({ uid, role, user, data }) => {
+  const orderId = id(data.orderId);
+  const text = str(data.text, 'وصف المشكلة', { min: 3, max: 200 });
+  const order = (await orderRef(orderId).get()).data();
+  const mine = role === 'driver' ? order?.driverId === uid : Boolean(order?.stores[uid]);
+  if (!mine) fail('الطلب غير موجود.', 'not-found');
+  if (!order.active) fail('الطلب منتهٍ بالفعل.');
+  await db.doc(`problems/${orderId}_${uid}`).set({
+    orderId,
+    code: order.code,
+    role,
+    name: role === 'driver' ? (user.name ?? '') : order.stores[uid].name,
+    phone: user.phone ?? '',
+    text,
+    open: true,
+    createdAt: now(),
+  });
+  const admins = await db.collection('users').where('role', '==', 'admin').limit(20).select().get();
+  await notify(admins.docs.map((a) => a.id), `مشكلة في طلب ${order.code}`, text, { orderId });
+});
+
+export const adminResolveProblem = callable(['admin'], async ({ uid, data }) => {
+  const ref = db.doc(`problems/${id(data.problemId, 'البلاغ')}`);
+  if (!(await ref.get()).exists) fail('البلاغ غير موجود.', 'not-found');
+  await ref.update({ open: false, resolvedBy: uid, resolvedAt: now() });
 });
 
 // ─── Driver ─────────────────────────────────────────────────────────────────
@@ -563,18 +800,29 @@ export const completeDelivery = callable(['driver'], async ({ uid, data }) => {
         earned: m.net,
         sales: m.sales,
         balanceChange: m.net,
+        items: order.stores[m.id].items,
       });
       tx.update(subOrderRef(orderId, m.id), { delivered: true, updatedAt: now() });
     }
-    tx.set(
-      db.doc(`stats/${day}`),
+    const minutes = order.createdAt ? Math.round((Date.now() - order.createdAt.toMillis()) / 60_000) : 0;
+    countToday(
+      tx,
       {
         orders: add(1),
         sales: add(order.subtotal),
         deliveryFees: add(order.deliveryFee),
         platform: add(result.platform),
+        commission: add(money(result.merchants.reduce((sum, m) => sum + m.commission, 0))),
+        minutes: add(minutes),
+        stores: Object.fromEntries(
+          result.merchants.map((m) => [
+            m.id,
+            { name: order.stores[m.id].name, orders: add(1), amount: add(m.sales) },
+          ]),
+        ),
+        drivers: { [uid]: { name: order.driverName, orders: add(1), amount: add(result.driver.earning) } },
       },
-      { merge: true },
+      day,
     );
     return order;
   });
@@ -586,7 +834,15 @@ export const completeDelivery = callable(['driver'], async ({ uid, data }) => {
 
 /** One ledger line, the running account and the day's totals. */
 function post(tx, accountId, orderId, day, entry) {
-  const { type, name, code, earned, sales = 0, collected = 0, balanceChange } = entry;
+  const { type, name, code, earned, sales = 0, collected = 0, balanceChange, items = [] } = entry;
+  // The same product with different options is one line of the report.
+  const products = {};
+  for (const i of items) {
+    const p = (products[i.productId] ??= { name: i.name, quantity: 0, amount: 0 });
+    p.quantity += i.quantity;
+    p.amount = money(p.amount + i.price * i.quantity);
+  }
+  for (const p of Object.values(products)) Object.assign(p, { quantity: add(p.quantity), amount: add(p.amount) });
   const account = db.doc(`accounts/${accountId}`);
   tx.set(
     account,
@@ -612,7 +868,14 @@ function post(tx, accountId, orderId, day, entry) {
   });
   tx.set(
     account.collection('days').doc(day),
-    { orders: add(1), earned: add(earned), collected: add(collected) },
+    {
+      orders: add(1),
+      earned: add(earned),
+      sales: add(sales),
+      collected: add(collected),
+      hours: { [cairoHour()]: add(1) },
+      ...(items.length ? { products } : {}),
+    },
     { merge: true },
   );
 }
