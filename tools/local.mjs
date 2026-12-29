@@ -105,7 +105,7 @@ console.log(`
 
   Password of every demo account: Test@1234
     customer@talabatak.test   driver@talabatak.test
-    store1@talabatak.test  (store2, store3, store4)
+    store1@talabatak.test  ... store138 (one for each store)
     admin@talabatak.test
 
   Ctrl+C saves the data and stops.

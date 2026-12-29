@@ -5,13 +5,12 @@ import '../../core/format.dart';
 import '../../core/theme/app_typography.dart';
 import '../../data/admin_repository.dart';
 import '../../models/admin.dart';
-import '../shared/period_picker.dart';
 import '../widgets/common.dart';
 import '../widgets/data_views.dart';
 
-/// Totals of a period and everything the admins did.
-class OverviewTab extends StatelessWidget {
-  const OverviewTab({super.key});
+/// Everything the admins did.
+class AuditTab extends StatelessWidget {
+  const AuditTab({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -19,28 +18,6 @@ class OverviewTab extends StatelessWidget {
     return PageWidth(
       child: PagedList<AuditEntry>(
         pager: admin.audit,
-        header: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            PeriodPicker(
-              builder: (_, period) => StreamView<DayStats>(
-                id: period,
-                stream: () => admin.watchStats(period.days),
-                builder: (_, s) => Panel(
-                  child: Column(
-                    children: [
-                      InfoRow('طلبات تم تسليمها', '${s.orders}'),
-                      InfoRow('مبيعات المتاجر', money(s.sales)),
-                      InfoRow('رسوم التوصيل', money(s.deliveryFees)),
-                      InfoRow('نصيب التطبيق', money(s.platform), strong: true),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-            const SectionTitle('سجل الإدارة'),
-          ],
-        ),
         empty: const MessageView(icon: Icons.fact_check_rounded, title: 'لا توجد عمليات بعد'),
         itemBuilder: (_, e) => Panel(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),

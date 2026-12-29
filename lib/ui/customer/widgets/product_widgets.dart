@@ -7,6 +7,7 @@ import '../../../core/theme/app_typography.dart';
 import '../../../models/cart.dart';
 import '../../../models/catalog.dart';
 import '../../../state/cart.dart';
+import '../../shared/options_picker.dart';
 import '../../widgets/app_button.dart';
 import '../../widgets/common.dart';
 import '../../widgets/feedback.dart';
@@ -37,10 +38,11 @@ class PriceText extends StatelessWidget {
 }
 
 class QuantityStepper extends StatelessWidget {
-  const QuantityStepper({super.key, required this.value, required this.onChanged, this.min = 0});
+  const QuantityStepper({super.key, required this.value, required this.onChanged, this.min = 0, this.max});
 
   final int value;
   final int min;
+  final int? max;
   final ValueChanged<int> onChanged;
 
   @override
@@ -50,7 +52,7 @@ class QuantityStepper extends StatelessWidget {
       children: [
         IconButton.filledTonal(
           tooltip: 'زيادة',
-          onPressed: value < CartLine.maxQuantity ? () => onChanged(value + 1) : null,
+          onPressed: value < (max ?? CartLine.maxQuantity) ? () => onChanged(value + 1) : null,
           icon: const Icon(Icons.add_rounded),
         ),
         ConstrainedBox(
@@ -165,26 +167,7 @@ class _ProductSheetState extends State<_ProductSheet> {
   final _notes = TextEditingController();
   int _quantity = 1;
 
-  /// A required single choice starts on its first answer.
-  late List<Selection> _selection = [
-    for (final g in widget.product.options)
-      if (g.required && g.max == 1 && g.choices.isNotEmpty) (group: g.name, choice: g.choices.first.name),
-  ];
-
-  void _toggle(OptionGroup group, OptionChoice choice) {
-    final Selection answer = (group: group.name, choice: choice.name);
-    final others = _selection.where((s) => s.group != group.name);
-    final mine = _selection.where((s) => s.group == group.name).toList();
-    setState(() {
-      if (group.max == 1) {
-        _selection = [...others, if (group.required || !mine.contains(answer)) answer];
-      } else if (mine.remove(answer)) {
-        _selection = [...others, ...mine];
-      } else if (mine.length < group.max) {
-        _selection = [...others, ...mine, answer];
-      }
-    });
-  }
+  late List<Selection> _selection = firstSelection(widget.product);
 
   @override
   void dispose() {
@@ -217,7 +200,7 @@ class _ProductSheetState extends State<_ProductSheet> {
           ],
           const SizedBox(height: 8),
           PriceText(p),
-          for (final g in p.options) _options(g),
+          OptionsPicker(product: p, selection: _selection, onChanged: (s) => setState(() => _selection = s)),
           const SizedBox(height: 16),
           TextField(
             controller: _notes,
@@ -259,33 +242,4 @@ class _ProductSheetState extends State<_ProductSheet> {
       ),
     );
   }
-
-  Widget _options(OptionGroup group) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      SectionTitle(
-        group.name,
-        trailing: Pill(
-          group.required
-              ? 'مطلوب'
-              : group.max > 1
-              ? 'حتى ${group.max}'
-              : 'اختياري',
-          color: group.required ? AppColors.warning : AppColors.textSecondary,
-        ),
-      ),
-      Wrap(
-        spacing: 8,
-        runSpacing: 4,
-        children: [
-          for (final c in group.choices)
-            ChoiceChip(
-              label: Text(c.price > 0 ? '${c.name} +${money(c.price)}' : c.name),
-              selected: _selection.contains((group: group.name, choice: c.name)),
-              onSelected: (_) => _toggle(group, c),
-            ),
-        ],
-      ),
-    ],
-  );
 }

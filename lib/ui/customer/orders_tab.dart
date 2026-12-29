@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/di.dart';
 import '../../core/format.dart';
+import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_typography.dart';
 import '../../data/order_repository.dart';
 import '../../models/order.dart';
@@ -70,6 +71,11 @@ class _OrderCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           TitleRow('طلب ${order.code}', OrderStatusPill(order.status)),
+          if (order.waitingForCustomer.isNotEmpty)
+            const Padding(
+              padding: EdgeInsets.only(top: 6),
+              child: Pill('يحتاج ردك على تعديل', color: AppColors.warning),
+            ),
           const SizedBox(height: 4),
           Text(order.stores.map((s) => s.name).join('، '), style: AppTypography.bodyMedium),
           const SizedBox(height: 4),

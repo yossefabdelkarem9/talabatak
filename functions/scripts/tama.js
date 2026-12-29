@@ -17,7 +17,7 @@ export const TAMA_STORES = places.map(({ name, menu, address, lat, lng }, i) => 
   return {
     uid: `store${i + 1}`,
     storeName: name,
-    description: 'بيانات تجريبية: الأصناف والأسعار تقديرية حتى يراجعها صاحب المتجر',
+    description: 'تجريبي: الأصناف والأسعار تقديرية',
     address,
     latitude: lat,
     longitude: lng,

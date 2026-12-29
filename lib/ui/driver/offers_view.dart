@@ -74,7 +74,15 @@ class _OfferCard extends StatelessWidget {
           Text('رسوم التوصيل • طلب ${order.code}', style: AppTypography.bodySmall),
           const Divider(height: 20),
           for (final s in stores)
-            _place(Icons.storefront_rounded, s.name, s.address, AppColors.electricBlueLight),
+            _place(
+              Icons.storefront_rounded,
+              s.name,
+              [
+                s.address,
+                if (s.status == StoreStatus.preparing && s.readyAt != null) 'يجهز ${time(s.readyAt)}',
+              ].join(' • '),
+              AppColors.electricBlueLight,
+            ),
           _place(
             Icons.home_rounded,
             order.area.isEmpty ? 'عنوان العميل' : order.area,

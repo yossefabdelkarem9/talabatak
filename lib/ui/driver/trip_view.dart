@@ -10,6 +10,7 @@ import '../../data/order_repository.dart';
 import '../../models/order.dart';
 import '../../state/driver_tracker.dart';
 import '../shared/order_widgets.dart';
+import '../shared/report_problem.dart';
 import '../widgets/app_button.dart';
 import '../widgets/common.dart';
 import '../widgets/data_views.dart';
@@ -152,6 +153,10 @@ class _TripState extends State<_Trip> {
           ),
           const SizedBox(height: 16),
           ..._actions(),
+          ReportProblemButton(
+            orderId: order.id,
+            suggestions: const ['العميل لا يرد', 'العنوان غير واضح', 'المتجر متأخر', 'عطل في المركبة'],
+          ),
           if (order.stores.any((s) => s.status == StoreStatus.pickedUp)) ...[
             const SectionTitle('تم استلامه'),
             for (final s in order.stores.where((s) => s.status == StoreStatus.pickedUp))
@@ -249,6 +254,10 @@ class _TrackerNote extends StatelessWidget {
       TrackerState.sharing => ('موقعك ظاهر للعميل حتى التسليم فقط', AppColors.success),
       TrackerState.gpsOff => ('شغّل خدمة الموقع (GPS) ليرى العميل مكانك', AppColors.warning),
       TrackerState.noPermission => ('اسمح للتطبيق باستخدام الموقع ليرى العميل مكانك', AppColors.warning),
+      TrackerState.weak => (
+        'جهازك لا يعرف مكانك بدقة، فلن يظهر للعميل. استخدم موبايل به GPS',
+        AppColors.warning,
+      ),
       _ => ('جاري تحديد موقعك…', AppColors.textSecondary),
     };
     final needsHelp = tracker.state == TrackerState.gpsOff || tracker.state == TrackerState.noPermission;

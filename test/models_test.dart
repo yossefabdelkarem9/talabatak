@@ -1,3 +1,5 @@
+import 'package:talabatak_customer/models/admin.dart';
+import 'package:talabatak_customer/models/account.dart';
 import 'package:cloud_firestore/cloud_firestore.dart' show Timestamp;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:talabatak_customer/models/app_config.dart';
@@ -77,5 +79,72 @@ void main() {
   test('search ignores Arabic spelling differences', () {
     expect(normalizeArabic('أُكلة'), normalizeArabic('اكله'));
     expect(normalizeArabic('مكرونه'), normalizeArabic('مكرونة'));
+  });
+
+  test('a change waiting for the customer is read, and reported when it waits too long', () {
+    final sent = DateTime(2026, 1, 1, 12);
+    final order = Order.fromMap('o', {
+      'status': 'received',
+      'active': true,
+      'merchantIds': ['a', 'b'],
+      'stores': {
+        'a': {'name': 'أ', 'status': 'received'},
+        'b': {'name': 'ب', 'status': 'preparing'},
+      },
+      'changes': {
+        'a': {
+          'id': 'c1',
+          'subtotal': 50,
+          'createdAt': Timestamp.fromDate(sent),
+          'changes': [
+            {'action': 'remove', 'name': 'أرز', 'was': 1},
+            {
+              'action': 'replace',
+              'name': 'لبن',
+              'was': 2,
+              'item': {'name': 'زبادي', 'price': 9, 'quantity': 2},
+            },
+          ],
+        },
+      },
+    });
+    final change = order.waitingForCustomer.single.change!;
+    expect(change.id, 'c1');
+    expect(change.changes.last.item!.total, 18);
+    expect(order.stores.last.change, isNull);
+    expect(order.delayAt(sent.add(const Duration(minutes: 2))), isNull);
+    expect(order.delayAt(sent.add(const Duration(minutes: 6))), contains('لم يرد'));
+  });
+
+  test('days of a report add up, products and hours included', () {
+    final day = DayTotals.fromMap({
+      'orders': 1,
+      'sales': 40,
+      'hours': {'20': 1},
+      'products': {
+        'p1': {'name': 'كشري', 'quantity': 2, 'amount': 40},
+      },
+    });
+    final total = const DayTotals() + day + day;
+    expect(total.orders, 2);
+    expect(total.hours[20], 2);
+    expect(ranked(total.products).single.count, 4);
+    final stats = DayStats.fromMap({
+      'orders': 3,
+      'failed': 1,
+      'sales': 300,
+      'minutes': 90,
+      'failedBy': {'customer': 1},
+    });
+    expect((stats.averageOrder, stats.averageMinutes, stats.failedPercent), (100, 30, 25));
+    expect((stats + stats).failedBy['customer'], 2);
+    expect(const DayStats().failedPercent, 0);
+  });
+
+  test('the area served: a town, not the whole country', () {
+    const config = AppConfig();
+    expect(config.serves(26.91, 31.43), isTrue);
+    expect(config.serves(30.0444, 31.2357), isFalse);
+    expect(const AppConfig(serviceRadiusKm: 0).serves(30.0444, 31.2357), isTrue);
   });
 }

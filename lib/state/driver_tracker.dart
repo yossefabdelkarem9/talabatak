@@ -6,7 +6,7 @@ import 'package:geolocator/geolocator.dart';
 import '../core/logger.dart';
 import '../data/live_location.dart';
 
-enum TrackerState { off, starting, sharing, noPermission, gpsOff }
+enum TrackerState { off, starting, sharing, noPermission, gpsOff, weak }
 
 /// Shares the driver's position while a trip is on the way to the customer,
 /// and only then.
@@ -21,6 +21,10 @@ class DriverTracker extends ChangeNotifier {
   /// A little under [_interval]: a fix that comes a moment early still counts.
   static const _minGap = Duration(seconds: 4);
   static const _minMetres = 20;
+
+  /// Without GPS a device guesses, often a whole city away: worse than nothing
+  /// for the customer who is waiting.
+  static const _worstAccuracy = 500.0;
 
   final LiveLocation _live;
   StreamSubscription<Position>? _sub;
@@ -75,6 +79,7 @@ class DriverTracker extends ChangeNotifier {
   }
 
   void _onPosition(Position p) {
+    if (p.accuracy > _worstAccuracy) return _set(TrackerState.weak);
     position = p;
     _set(TrackerState.sharing);
     final now = DateTime.now();

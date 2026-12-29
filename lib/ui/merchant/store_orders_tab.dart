@@ -8,11 +8,13 @@ import '../../data/order_repository.dart';
 import '../../models/order.dart';
 import '../shared/new_items_alert.dart';
 import '../shared/order_widgets.dart';
+import '../shared/report_problem.dart';
 import '../widgets/app_button.dart';
 import '../widgets/common.dart';
 import '../widgets/data_views.dart';
 import '../widgets/feedback.dart';
 import '../widgets/minute_builder.dart';
+import 'change_order_screen.dart';
 
 class StoreOrdersTab extends StatefulWidget {
   const StoreOrdersTab({super.key, required this.storeId});
@@ -56,7 +58,7 @@ class _StoreOrdersTabState extends State<StoreOrdersTab> {
       return NewItemsAlert(
         ids: {
           for (final o in orders)
-            if (o.status == StoreStatus.received) o.orderId,
+            if (o.status == StoreStatus.received && o.change == null) o.orderId,
         },
         message: 'طلب جديد بانتظار موافقتك',
         child: list.isEmpty
@@ -69,7 +71,8 @@ class _StoreOrdersTabState extends State<StoreOrdersTab> {
                 padding: const EdgeInsets.all(16),
                 itemCount: list.length,
                 separatorBuilder: (_, _) => const SizedBox(height: 12),
-                itemBuilder: (_, i) => _StoreOrderCard(list[i], key: ValueKey(list[i].orderId)),
+                itemBuilder: (_, i) =>
+                    _StoreOrderCard(list[i], storeId: widget.storeId, key: ValueKey(list[i].orderId)),
               ),
       );
     },
@@ -78,14 +81,15 @@ class _StoreOrdersTabState extends State<StoreOrdersTab> {
   Widget _past() => PagedList<StoreOrder>(
     pager: () => sl<OrderRepository>().storeHistory(widget.storeId),
     empty: const MessageView(icon: Icons.history_rounded, title: 'لا توجد طلبات سابقة'),
-    itemBuilder: (_, o) => _StoreOrderCard(o),
+    itemBuilder: (_, o) => _StoreOrderCard(o, storeId: widget.storeId),
   );
 }
 
 class _StoreOrderCard extends StatelessWidget {
-  const _StoreOrderCard(this.order, {super.key});
+  const _StoreOrderCard(this.order, {super.key, required this.storeId});
 
   final StoreOrder order;
+  final String storeId;
 
   static const _reasons = ['الصنف غير متوفر', 'المتجر مزدحم', 'المتجر سيغلق الآن'];
 
@@ -105,6 +109,12 @@ class _StoreOrderCard extends StatelessWidget {
       if (reason != null) await orders.storeAction(o.orderId, MerchantAction.reject, reason: reason);
     }
 
+    void change() => Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => ChangeOrderScreen(order: o, storeId: storeId),
+      ),
+    );
+
     return Panel(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -115,7 +125,8 @@ class _StoreOrderCard extends StatelessWidget {
             style: AppTypography.headlineSmall,
           ),
           Text('${o.customerName} • ${dateTime(o.createdAt)}', style: AppTypography.bodySmall),
-          if (o.status == StoreStatus.received)
+          if (o.status == StoreStatus.preparing) ReadyAt(o.readyAt),
+          if (o.status == StoreStatus.received && o.change == null)
             MinuteBuilder(
               builder: (_, now) {
                 final waiting = now.difference(o.createdAt ?? now).inMinutes;
@@ -137,7 +148,33 @@ class _StoreOrderCard extends StatelessWidget {
           const Divider(height: 20),
           InfoRow('قيمة الأصناف', money(o.subtotal), strong: true),
           if (o.driverName.isNotEmpty) InfoRow('السائق', o.driverName),
-          if (o.status == StoreStatus.received) ...[
+          if (o.change != null) ...[
+            const SizedBox(height: 12),
+            Panel(
+              color: AppColors.warningBg,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  MinuteBuilder(
+                    builder: (_, now) {
+                      final minutes = now.difference(o.change!.createdAt ?? now).inMinutes;
+                      return Text(
+                        'بانتظار رد العميل على التعديل${minutes < 1 ? '' : ' منذ $minutes دقيقة'}',
+                        style: AppTypography.titleSmall.copyWith(color: AppColors.warning),
+                      );
+                    },
+                  ),
+                  ChangeRows(o.change!),
+                  InfoRow('القيمة بعد التعديل', money(o.change!.subtotal)),
+                  TextButton(
+                    onPressed: () => tryAction(context, () => orders.withdrawChange(o.orderId)),
+                    child: const Text('توفّر الصنف؟ تراجع عن التعديل'),
+                  ),
+                ],
+              ),
+            ),
+          ],
+          if (o.status == StoreStatus.received && o.change == null) ...[
             const SizedBox(height: 12),
             Row(
               children: [
@@ -145,7 +182,12 @@ class _StoreOrderCard extends StatelessWidget {
                   flex: 2,
                   child: AppButton(
                     label: 'قبول وبدء التجهيز',
-                    onPressed: () => orders.storeAction(o.orderId, MerchantAction.accept),
+                    onPressed: () async {
+                      final minutes = await _askMinutes(context, 'كم تحتاج لتجهيز الطلب؟');
+                      if (minutes != null) {
+                        await orders.storeAction(o.orderId, MerchantAction.accept, minutes: minutes);
+                      }
+                    },
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -155,12 +197,20 @@ class _StoreOrderCard extends StatelessWidget {
               ],
             ),
           ],
-          if (o.status == StoreStatus.preparing) ...[
+          if (o.status == StoreStatus.preparing && o.change == null) ...[
             const SizedBox(height: 12),
             AppButton(
               label: 'الطلب جاهز للاستلام',
               icon: Icons.check_rounded,
               onPressed: () => orders.storeAction(o.orderId, MerchantAction.ready),
+            ),
+            TextButton.icon(
+              icon: const Icon(Icons.more_time_rounded),
+              label: const Text('أحتاج وقتًا أطول'),
+              onPressed: () => tryAction(context, () async {
+                final minutes = await _askMinutes(context, 'كم دقيقة أخرى من الآن؟');
+                if (minutes != null) await orders.delay(o.orderId, minutes);
+              }),
             ),
             Align(
               child: TextButton(
@@ -169,6 +219,17 @@ class _StoreOrderCard extends StatelessWidget {
               ),
             ),
           ],
+          if (o.canChange)
+            TextButton.icon(
+              icon: const Icon(Icons.edit_note_rounded),
+              label: const Text('صنف ناقص؟ عدّل الطلب'),
+              onPressed: change,
+            ),
+          if (o.status == StoreStatus.preparing || o.status == StoreStatus.ready)
+            ReportProblemButton(
+              orderId: o.orderId,
+              suggestions: const ['السائق تأخر', 'السائق لم يأتِ', 'مشكلة مع السائق'],
+            ),
           if (o.status == StoreStatus.ready)
             Padding(
               padding: const EdgeInsets.only(top: 8),
@@ -182,3 +243,22 @@ class _StoreOrderCard extends StatelessWidget {
     );
   }
 }
+
+/// Null when the person closes the dialog.
+Future<int?> _askMinutes(BuildContext context, String title) => showDialog<int>(
+  context: context,
+  builder: (context) => SimpleDialog(
+    title: Text(title, style: AppTypography.headlineSmall),
+    contentPadding: const EdgeInsets.all(20),
+    children: [
+      Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          for (final m in const [10, 15, 20, 30, 45, 60, 90])
+            ActionChip(label: Text('$m دقيقة'), onPressed: () => Navigator.pop(context, m)),
+        ],
+      ),
+    ],
+  ),
+);

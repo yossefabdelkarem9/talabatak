@@ -91,16 +91,107 @@ class AccountEntry {
   final DateTime? createdAt;
 }
 
+/// Name with what it added up to: a product, a store or a driver in a report.
+class Tally {
+  const Tally(this.name, this.count, this.amount);
+
+  final String name;
+  final int count;
+  final double amount;
+
+  Tally operator +(Tally o) => Tally(name, count + o.count, amount + o.amount);
+}
+
+/// Reads `{id: {name, orders|quantity, amount}}`.
+Map<String, Tally> parseTallies(Json d, String count) => {
+  for (final id in d.keys)
+    id: Tally(d.child(id).str('name'), d.child(id).integer(count), d.child(id).number('amount')),
+};
+
+Map<String, Tally> addTallies(Map<String, Tally> a, Map<String, Tally> b) => {
+  ...a,
+  for (final MapEntry(:key, :value) in b.entries) key: a.containsKey(key) ? a[key]! + value : value,
+};
+
+/// Largest amount first.
+List<Tally> ranked(Map<String, Tally> all) =>
+    all.values.toList()..sort((a, b) => b.amount.compareTo(a.amount));
+
+/// Counts for each hour of the day, 0 to 23.
+List<int> parseHours(Json d) => [for (var h = 0; h < 24; h++) d.integer('$h')];
+
+List<int> addHours(List<int> a, List<int> b) => a.isEmpty
+    ? b
+    : b.isEmpty
+    ? a
+    : [for (var h = 0; h < 24; h++) a[h] + b[h]];
+
+/// What a driver or a store did in one day, or in several added together.
 class DayTotals {
-  const DayTotals({this.orders = 0, this.earned = 0, this.collected = 0});
+  const DayTotals({
+    this.orders = 0,
+    this.earned = 0,
+    this.sales = 0,
+    this.collected = 0,
+    this.hours = const [],
+    this.products = const {},
+  });
 
-  factory DayTotals.fromMap(Json d) =>
-      DayTotals(orders: d.integer('orders'), earned: d.number('earned'), collected: d.number('collected'));
+  factory DayTotals.fromMap(Json d) => DayTotals(
+    orders: d.integer('orders'),
+    earned: d.number('earned'),
+    sales: d.number('sales'),
+    collected: d.number('collected'),
+    hours: parseHours(d.child('hours')),
+    products: parseTallies(d.child('products'), 'quantity'),
+  );
 
-  DayTotals operator +(DayTotals o) =>
-      DayTotals(orders: orders + o.orders, earned: earned + o.earned, collected: collected + o.collected);
+  DayTotals operator +(DayTotals o) => DayTotals(
+    orders: orders + o.orders,
+    earned: earned + o.earned,
+    sales: sales + o.sales,
+    collected: collected + o.collected,
+    hours: addHours(hours, o.hours),
+    products: addTallies(products, o.products),
+  );
 
   final int orders;
   final double earned;
+  final double sales;
   final double collected;
+  final List<int> hours;
+  final Map<String, Tally> products;
+}
+
+/// Money that changed hands between the platform and an account.
+class Payment {
+  const Payment({
+    required this.name,
+    required this.isDriver,
+    required this.incoming,
+    required this.amount,
+    this.note = '',
+    this.byName = '',
+    this.createdAt,
+  });
+
+  factory Payment.fromMap(Json d) => Payment(
+    name: d.str('name'),
+    isDriver: d.str('type') == 'driver',
+    incoming: d.flag('incoming'),
+    amount: d.number('amount'),
+    note: d.str('note'),
+    byName: d.str('byName'),
+    createdAt: d.date('createdAt'),
+  );
+
+  final String name;
+  final bool isDriver;
+  final bool incoming;
+  final double amount;
+  final String note;
+
+  /// The admin who recorded it.
+  final String byName;
+  final DateTime? createdAt;
 }

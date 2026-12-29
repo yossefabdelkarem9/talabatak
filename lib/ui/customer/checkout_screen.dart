@@ -25,6 +25,7 @@ class CheckoutScreen extends StatefulWidget {
 class _CheckoutScreenState extends State<CheckoutScreen> {
   final _orders = sl<OrderRepository>();
   final _note = TextEditingController();
+  bool _removeMissing = false;
 
   /// Fixed for the life of this screen: retrying never creates a second order.
   late final String _orderId = _orders.newOrderId();
@@ -46,6 +47,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         lines: cart.lines,
         expectedTotal: cart.total,
         note: _note.text.trim(),
+        removeMissing: _removeMissing,
       );
     } on AppException {
       // Prices, stock or opening hours may have moved: show what changed.
@@ -120,6 +122,36 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               controller: _note,
               maxLength: 300,
               decoration: const InputDecoration(labelText: 'ملاحظة على الطلب (اختياري)'),
+            ),
+            const SizedBox(height: 8),
+            Panel(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('لو صنف غير متوفر', style: AppTypography.titleMedium),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    children: [
+                      for (final (value, label) in const [
+                        (false, 'اسألني قبل أي تعديل'),
+                        (true, 'احذف الناقص وأكمل'),
+                      ])
+                        ChoiceChip(
+                          label: Text(label),
+                          selected: _removeMissing == value,
+                          onSelected: (_) => setState(() => _removeMissing = value),
+                        ),
+                    ],
+                  ),
+                  Text(
+                    _removeMissing
+                        ? 'يقل الإجمالي بقيمة الناقص. أي بديل يحتاج موافقتك أولًا.'
+                        : 'يقترح المتجر التعديل وتوافق عليه أو ترفضه.',
+                    style: AppTypography.bodySmall,
+                  ),
+                ],
+              ),
             ),
             const SizedBox(height: 8),
             const Panel(

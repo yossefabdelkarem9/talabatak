@@ -19,12 +19,16 @@ class ProductFormScreen extends StatefulWidget {
     required this.nextOrder,
     this.product,
     this.section = '',
+    this.copyOf,
   });
 
   final Store store;
   final Product? product;
   final String section;
   final int nextOrder;
+
+  /// Start a new product with the details of this one.
+  final Product? copyOf;
 
   @override
   State<ProductFormScreen> createState() => _ProductFormScreenState();
@@ -36,14 +40,17 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
   final _images = sl<ImageRepository>();
   late final Product? _old = widget.product;
 
-  late final _name = TextEditingController(text: _old?.name);
-  late final _description = TextEditingController(text: _old?.description);
-  late final _price = TextEditingController(text: _number(_old?.price));
-  late final _offer = TextEditingController(text: _number(_old?.discountPrice));
-  late String _section = _old?.section ?? widget.section;
+  /// What the fields start with.
+  late final Product? _from = _old ?? widget.copyOf;
+
+  late final _name = TextEditingController(text: _from?.name);
+  late final _description = TextEditingController(text: _from?.description);
+  late final _price = TextEditingController(text: _number(_from?.price));
+  late final _offer = TextEditingController(text: _number(_from?.discountPrice));
+  late String _section = _from?.section ?? widget.section;
   late bool _available = _old?.isAvailable ?? true;
   late String _imageUrl = _old?.imageUrl ?? '';
-  late List<OptionGroup> _options = _old?.options ?? const [];
+  late List<OptionGroup> _options = _from?.options ?? const [];
   XFile? _photo;
 
   static String _number(double? n) => n == null ? '' : n.toString().replaceFirst(RegExp(r'\.0$'), '');
@@ -183,6 +190,18 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
               const SizedBox(height: 24),
               AppButton(label: 'حفظ', onPressed: _save),
               if (_old != null) ...[
+                gap,
+                AppButton(
+                  label: 'نسخ كصنف جديد',
+                  icon: Icons.copy_rounded,
+                  kind: ButtonKind.outline,
+                  onPressed: () async => Navigator.of(context).pushReplacement<void, void>(
+                    MaterialPageRoute(
+                      builder: (_) =>
+                          ProductFormScreen(store: widget.store, nextOrder: widget.nextOrder, copyOf: _old),
+                    ),
+                  ),
+                ),
                 gap,
                 AppButton(label: 'حذف الصنف', kind: ButtonKind.danger, onPressed: _delete),
               ],

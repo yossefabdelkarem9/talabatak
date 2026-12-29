@@ -39,12 +39,12 @@ class AdminRepository {
   final FirebaseFirestore _db;
   final Backend _backend;
 
-  /// Totals of the last [days] days, today included. One document per day.
-  Stream<DayStats> watchStats(int days) => _db
+  /// The last [days] days by day key, today included. Quiet days are missing.
+  Stream<Map<String, DayStats>> watchStats(int days) => _db
       .collection('stats')
       .where(FieldPath.documentId, isGreaterThanOrEqualTo: firstDayKey(days))
-      .watch((_, d) => DayStats.fromMap(d))
-      .map((all) => all.fold(const DayStats(), (total, day) => total + day));
+      .watch((day, d) => MapEntry(day, DayStats.fromMap(d)))
+      .map(Map.fromEntries);
 
   Future<AppUser?> user(String uid) => guard(() async {
     final doc = await _db.doc('users/$uid').get();

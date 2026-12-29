@@ -14,6 +14,7 @@ import '../../models/search_index.dart';
 import '../../state/address_book.dart';
 import '../../state/live_config.dart';
 import '../router.dart';
+import '../shared/new_items_alert.dart';
 import '../widgets/common.dart';
 import '../widgets/data_views.dart';
 import 'widgets/product_widgets.dart';
@@ -192,29 +193,49 @@ class _ActiveOrder extends StatelessWidget {
       stream: () => sl<OrderRepository>().watchMine(uid, limit: 5),
       loading: const SizedBox.shrink(),
       builder: (context, orders) {
-        final order = orders.where((o) => o.active).firstOrNull;
-        if (order == null) return const SizedBox.shrink();
-        return Padding(
-          padding: const EdgeInsets.only(top: 12),
-          child: Panel(
-            color: AppColors.electricBlueGlow,
-            onTap: () => context.push(Routes.order(order.id)),
-            child: Row(
-              children: [
-                const Icon(Icons.delivery_dining_rounded, color: AppColors.electricBlueLight, size: 32),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+        final waiting = orders.where((o) => o.waitingForCustomer.isNotEmpty);
+        final order = waiting.firstOrNull ?? orders.where((o) => o.active).firstOrNull;
+        final asks = waiting.isNotEmpty;
+        final banner = order == null
+            ? const SizedBox.shrink()
+            : Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: Panel(
+                  color: asks ? AppColors.warningBg : AppColors.electricBlueGlow,
+                  onTap: () => context.push(Routes.order(order.id)),
+                  child: Row(
                     children: [
-                      Text(order.status.label, style: AppTypography.titleMedium),
-                      Text('طلب رقم ${order.code} • اضغط للمتابعة', style: AppTypography.bodySmall),
+                      Icon(
+                        asks ? Icons.help_rounded : Icons.delivery_dining_rounded,
+                        color: asks ? AppColors.warning : AppColors.electricBlueLight,
+                        size: 32,
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              asks
+                                  ? '${order.waitingForCustomer.first.name}: صنف ناقص، راجع التعديل'
+                                  : order.status.label,
+                              style: AppTypography.titleMedium,
+                            ),
+                            Text('طلب رقم ${order.code} • اضغط للمتابعة', style: AppTypography.bodySmall),
+                          ],
+                        ),
+                      ),
                     ],
                   ),
                 ),
-              ],
-            ),
-          ),
+              );
+        return NewItemsAlert(
+          ids: {
+            for (final o in waiting)
+              for (final s in o.waitingForCustomer) s.change!.id,
+          },
+          message: 'متجر يحتاج موافقتك على تعديل طلبك',
+          child: banner,
         );
       },
     );

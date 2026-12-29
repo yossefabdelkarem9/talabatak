@@ -21,6 +21,15 @@ String dateTime(DateTime? t) => t == null ? '—' : '${DateFormat('d/M/yyyy', 'e
 /// writes it. Phones used here are on Egypt time.
 String dayKey(DateTime t) => DateFormat('yyyy-MM-dd', 'en').format(t);
 
+/// Keys of [count] days in a row that end [back] days ago, oldest first.
+List<String> dayKeys(int count, {int back = 0}) {
+  final now = DateTime.now();
+  return [for (var i = count - 1; i >= 0; i--) dayKey(DateTime(now.year, now.month, now.day - back - i))];
+}
+
+/// "2026-12-29" → "29/12".
+String shortDay(String key) => '${int.parse(key.substring(8))}/${int.parse(key.substring(5, 7))}';
+
 /// The oldest day of a report that covers [days] days and ends today.
 String firstDayKey(int days) {
   final now = DateTime.now();

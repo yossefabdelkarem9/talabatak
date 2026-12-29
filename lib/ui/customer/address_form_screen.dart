@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:provider/provider.dart';
 
 import '../../core/di.dart';
 import '../../core/errors.dart';
 import '../../core/validators.dart';
 import '../../models/address.dart';
 import '../../state/address_book.dart';
+import '../../state/live_config.dart';
 import '../shared/location_field.dart';
 import '../widgets/app_button.dart';
 import '../widgets/common.dart';
@@ -51,6 +53,9 @@ class _AddressFormScreenState extends State<AddressFormScreen> {
     if (!_form.currentState!.validate()) return;
     final point = _point;
     if (point == null) throw const AppException('حدّد موقعك على الخريطة ليصل إليك السائق.');
+    if (!context.read<LiveConfig>().value.serves(point.latitude, point.longitude)) {
+      throw const AppException('المكان على الخريطة خارج نطاق التوصيل. عدّل مكان الدبوس.');
+    }
     await sl<AddressBook>().save(
       Address(
         id: _old?.id ?? '',

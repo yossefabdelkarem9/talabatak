@@ -11,8 +11,6 @@ import '../../core/theme/app_typography.dart';
 import '../../core/validators.dart';
 import 'feedback.dart';
 
-const cairo = LatLng(30.0444, 31.2357);
-
 /// The map picture itself plus the credit its licence requires.
 List<Widget> mapLayers() => [
   TileLayer(urlTemplate: AppEnv.mapTileUrl, userAgentPackageName: 'app.talabatak', maxZoom: 19),

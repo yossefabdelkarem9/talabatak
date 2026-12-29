@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:latlong2/latlong.dart';
 
 import '../../core/di.dart';
 import '../../core/theme/app_colors.dart';
@@ -9,6 +10,7 @@ import '../../data/catalog_repository.dart';
 import '../../models/app_config.dart';
 import '../../models/app_user.dart';
 import '../../models/catalog.dart';
+import '../shared/location_field.dart';
 import '../widgets/app_button.dart';
 import '../widgets/common.dart';
 import '../widgets/data_views.dart';
@@ -192,9 +194,16 @@ class _ConfigFormState extends State<_ConfigForm> {
       1.0,
       20.0,
     ),
+    'serviceRadiusKm': (
+      'نطاق التوصيل حول المركز بالكيلومتر (0 = بلا حد)',
+      _text(_c.serviceRadiusKm),
+      0.0,
+      500.0,
+    ),
     'minBuild': ('أقل نسخة مسموحة من التطبيق (0 = الكل)', _text(_c.minBuild), 0.0, 1000000.0),
   };
 
+  late LatLng _centre = LatLng(_c.serviceLatitude, _c.serviceLongitude);
   late bool _accepting = _c.acceptingOrders;
   late final _closed = TextEditingController(text: _c.closedMessage);
   late final _support = TextEditingController(text: localPhone(_c.supportPhone));
@@ -216,6 +225,8 @@ class _ConfigFormState extends State<_ConfigForm> {
     if (!_form.currentState!.validate()) return;
     await sl<AdminRepository>().saveConfig({
       for (final MapEntry(:key, :value) in _fields.entries) key: parseNumber(value.$2.text),
+      'serviceLatitude': _centre.latitude,
+      'serviceLongitude': _centre.longitude,
       'acceptingOrders': _accepting,
       'closedMessage': _closed.text.trim(),
       'supportPhone': normalizePhone(_support.text) ?? '',
@@ -266,6 +277,13 @@ class _ConfigFormState extends State<_ConfigForm> {
                 validator: Validators.amount('القيمة', min: min, max: max),
               ),
             ),
+          const Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: Text('مركز منطقة التوصيل', style: AppTypography.titleMedium),
+          ),
+          const SizedBox(height: 8),
+          LocationField(point: _centre, onChanged: (p) => setState(() => _centre = p)),
+          const SizedBox(height: 14),
           Text(
             'التغيير يؤثر على كل العملاء والسائقين فورًا.',
             style: AppTypography.bodySmall.copyWith(color: AppColors.warning),

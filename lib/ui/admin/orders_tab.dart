@@ -8,6 +8,7 @@ import '../../data/admin_repository.dart';
 import '../../data/order_repository.dart';
 import '../../models/admin.dart';
 import '../../models/order.dart';
+import '../shared/new_items_alert.dart';
 import '../shared/order_widgets.dart';
 import '../widgets/app_button.dart';
 import '../widgets/common.dart';
@@ -42,6 +43,7 @@ class _AdminOrdersTabState extends State<AdminOrdersTab> {
             onSelectionChanged: (s) => setState(() => _finished = s.first),
           ),
         ),
+        if (!_finished) const _Problems(),
         Expanded(
           child: PageWidth(
             child: _finished
@@ -66,6 +68,62 @@ class _AdminOrdersTabState extends State<AdminOrdersTab> {
       ],
     );
   }
+}
+
+/// What stores and drivers reported and nobody closed yet.
+class _Problems extends StatelessWidget {
+  const _Problems();
+
+  @override
+  Widget build(BuildContext context) {
+    final orders = sl<OrderRepository>();
+    return StreamView<List<Problem>>(
+      stream: orders.watchProblems,
+      loading: const SizedBox.shrink(),
+      builder: (context, problems) => NewItemsAlert(
+        ids: {for (final p in problems) p.id},
+        message: 'بلاغ جديد عن مشكلة في طلب',
+        child: problems.isEmpty
+            ? const SizedBox.shrink()
+            : ConstrainedBox(
+                constraints: const BoxConstraints(maxHeight: 220),
+                child: PageWidth(
+                  child: ListView(
+                    shrinkWrap: true,
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                    children: [for (final p in problems) _row(context, p)],
+                  ),
+                ),
+              ),
+      ),
+    );
+  }
+
+  Widget _row(BuildContext context, Problem p) => Padding(
+    padding: const EdgeInsets.only(bottom: 8),
+    child: Panel(
+      color: AppColors.errorBg,
+      padding: const EdgeInsets.all(12),
+      onTap: () => Navigator.of(
+        context,
+      ).push<void>(MaterialPageRoute(builder: (_) => AdminOrderScreen(orderId: p.orderId))),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          ContactRow(
+            icon: Icons.report_problem_rounded,
+            name: p.text,
+            phone: p.phone,
+            subtitle: '${p.name} • طلب ${p.code} • ${time(p.createdAt)}',
+          ),
+          TextButton(
+            onPressed: () => tryAction(context, () => sl<OrderRepository>().resolveProblem(p.id)),
+            child: const Text('تم الحل'),
+          ),
+        ],
+      ),
+    ),
+  );
 }
 
 class _OrderCard extends StatelessWidget {
@@ -175,7 +233,10 @@ class AdminOrderScreen extends StatelessWidget {
                 ],
                 const SectionTitle('المتاجر'),
                 for (final s in order.stores)
-                  Padding(padding: const EdgeInsets.only(bottom: 12), child: OrderStorePanel(s)),
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: OrderStorePanel(s, footer: s.change == null ? null : ChangeRows(s.change!)),
+                  ),
                 Panel(child: OrderTotals(order)),
                 if (order.active) ...[
                   const SizedBox(height: 16),

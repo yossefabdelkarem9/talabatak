@@ -1,3 +1,5 @@
+import 'package:latlong2/latlong.dart';
+
 import '../core/format.dart';
 import 'parse.dart';
 
@@ -16,6 +18,9 @@ class AppConfig {
     this.closedMessage = '',
     this.supportPhone = '',
     this.minBuild = 0,
+    this.serviceLatitude = 26.9056,
+    this.serviceLongitude = 31.4359,
+    this.serviceRadiusKm = 15,
   });
 
   factory AppConfig.fromMap(Json d) {
@@ -33,6 +38,9 @@ class AppConfig {
       closedMessage: d.str('closedMessage'),
       supportPhone: d.str('supportPhone'),
       minBuild: d.integer('minBuild'),
+      serviceLatitude: d.numberOrNull('serviceLatitude') ?? def.serviceLatitude,
+      serviceLongitude: d.numberOrNull('serviceLongitude') ?? def.serviceLongitude,
+      serviceRadiusKm: d.numberOrNull('serviceRadiusKm') ?? def.serviceRadiusKm,
     );
   }
 
@@ -51,6 +59,22 @@ class AppConfig {
 
   /// Older versions of the app must update first.
   final int minBuild;
+
+  /// Middle of the area served (the town of Tama) and how far from it the
+  /// drivers go. Radius 0 = no limit.
+  final double serviceLatitude;
+  final double serviceLongitude;
+  final double serviceRadiusKm;
+
+  /// How far a point is from the middle of the area served, in metres.
+  double metresFromCentre(double latitude, double longitude) =>
+      const Distance().as(LengthUnit.Meter, _centre, LatLng(latitude, longitude));
+
+  LatLng get _centre => LatLng(serviceLatitude, serviceLongitude);
+
+  /// Same rule as the server, which has the last word.
+  bool serves(double latitude, double longitude) =>
+      serviceRadiusKm <= 0 || metresFromCentre(latitude, longitude) <= serviceRadiusKm * 1000;
 
   String get stopMessage => closedMessage.isEmpty ? 'الطلبات متوقفة مؤقتًا، نعود قريبًا' : closedMessage;
 

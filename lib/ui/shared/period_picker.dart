@@ -3,7 +3,8 @@ import 'package:flutter/material.dart';
 enum Period {
   today('اليوم', 1),
   week('آخر 7 أيام', 7),
-  month('آخر 30 يومًا', 30);
+  month('آخر 30 يومًا', 30),
+  quarter('آخر 90 يومًا', 90);
 
   const Period(this.label, this.days);
 

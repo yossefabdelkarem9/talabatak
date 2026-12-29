@@ -41,11 +41,13 @@ class OrderRepository {
     required List<CartLine> lines,
     required double expectedTotal,
     String note = '',
+    bool removeMissing = false,
   }) => _backend.call('createOrder', {
     'orderId': orderId,
     'addressId': addressId,
     'expectedTotal': expectedTotal,
     'note': note,
+    'ifMissing': removeMissing ? 'remove' : 'ask',
     'items': [
       for (final l in lines)
         {
@@ -61,6 +63,15 @@ class OrderRepository {
   });
 
   Future<void> cancel(String orderId) => _backend.call('cancelOrder', {'orderId': orderId});
+
+  /// The customer's yes or no to a change the store proposed.
+  Future<void> answerChange(String orderId, String storeId, String changeId, {required bool accept}) =>
+      _backend.call('answerChange', {
+        'orderId': orderId,
+        'merchantId': storeId,
+        'changeId': changeId,
+        'accept': accept,
+      });
 
   /// Stars from 1 to 5, once per order. The comment is private.
   Future<void> rate(String orderId, {required Map<String, int> stores, int? driver, String comment = ''}) =>
@@ -90,8 +101,38 @@ class OrderRepository {
     (_, d) => StoreOrder.fromMap(d),
   );
 
-  Future<void> storeAction(String orderId, MerchantAction action, {String? reason}) =>
-      _backend.call('merchantOrderAction', {'orderId': orderId, 'action': action.name, 'reason': ?reason});
+  /// [minutes]: how long the store needs, when accepting.
+  Future<void> storeAction(String orderId, MerchantAction action, {String? reason, int? minutes}) =>
+      _backend.call('merchantOrderAction', {
+        'orderId': orderId,
+        'action': action.name,
+        'reason': ?reason,
+        'minutes': ?minutes,
+      });
+
+  Future<void> delay(String orderId, int minutes) =>
+      _backend.call('merchantDelay', {'orderId': orderId, 'minutes': minutes});
+
+  /// [changeId] is made once per form, so a retry never proposes twice.
+  Future<void> proposeChange(
+    String orderId, {
+    required String changeId,
+    required List<Json> changes,
+    required bool soldOut,
+    String note = '',
+  }) => _backend.call('proposeChange', {
+    'orderId': orderId,
+    'changeId': changeId,
+    'changes': changes,
+    'soldOut': soldOut,
+    'note': note,
+  });
+
+  Future<void> withdrawChange(String orderId) => _backend.call('withdrawChange', {'orderId': orderId});
+
+  /// A store or a driver asks the admin for help with an order.
+  Future<void> reportProblem(String orderId, String text) =>
+      _backend.call('reportProblem', {'orderId': orderId, 'text': text});
 
   // ── Driver ──
 
@@ -119,6 +160,11 @@ class OrderRepository {
   Future<void> complete(String orderId) => _backend.call('completeDelivery', {'orderId': orderId});
 
   // ── Admin ──
+
+  Stream<List<Problem>> watchProblems() =>
+      _db.collection('problems').where('open', isEqualTo: true).limit(50).watch(Problem.fromMap);
+
+  Future<void> resolveProblem(String id) => _backend.call('adminResolveProblem', {'problemId': id});
 
   Stream<List<Order>> watchAllActive() => _orders
       .where('active', isEqualTo: true)

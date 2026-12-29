@@ -7,6 +7,7 @@ import 'package:talabatak_customer/core/errors.dart';
 import 'package:talabatak_customer/models/catalog.dart';
 import 'package:talabatak_customer/ui/merchant/hours_field.dart';
 import 'package:talabatak_customer/ui/widgets/app_button.dart';
+import 'package:talabatak_customer/ui/widgets/charts.dart';
 import 'package:talabatak_customer/ui/widgets/data_views.dart';
 
 Widget app(Widget child) => MaterialApp(
@@ -126,5 +127,27 @@ void main() {
     await tester.tap(find.text('السبت'));
     await tester.pump();
     expect(hours!.days, {5, 6});
+  });
+
+  testWidgets('a chart shows the value of the bar that is touched, oldest on the right', (tester) async {
+    await tester.pumpWidget(
+      app(
+        BarChart(
+          title: 'المبيعات',
+          bars: const [(label: '1/1', value: 10), (label: '2/1', value: 30)],
+          format: (v) => '${v.round()} ج',
+        ),
+      ),
+    );
+    expect(find.text('الإجمالي 40 ج'), findsOneWidget);
+    final box = tester.getRect(
+      find.descendant(of: find.byType(BarChart), matching: find.byType(GestureDetector)).last,
+    );
+    await tester.tapAt(box.centerRight - const Offset(20, 0));
+    await tester.pump();
+    expect(find.text('1/1: 10 ج'), findsOneWidget);
+    await tester.tapAt(box.centerLeft + const Offset(20, 0));
+    await tester.pump();
+    expect(find.text('2/1: 30 ج'), findsOneWidget);
   });
 }

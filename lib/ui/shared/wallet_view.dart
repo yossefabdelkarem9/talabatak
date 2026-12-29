@@ -6,6 +6,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_typography.dart';
 import '../../data/account_repository.dart';
 import '../../models/account.dart';
+import '../widgets/charts.dart';
 import '../widgets/common.dart';
 import '../widgets/data_views.dart';
 import 'period_picker.dart';
@@ -101,18 +102,55 @@ class _Report extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => PeriodPicker(
-    builder: (_, period) => StreamView<DayTotals>(
+    builder: (_, period) => StreamView<Map<String, DayTotals>>(
       id: (account.id, period),
       stream: () => sl<AccountRepository>().watchDays(account.id, period.days),
-      builder: (_, t) => Panel(
-        child: Column(
+      builder: (_, days) {
+        final t = days.values.fold(const DayTotals(), (sum, d) => sum + d);
+        const gap = SizedBox(height: 12);
+        return Column(
           children: [
-            InfoRow('طلبات', '${t.orders}'),
-            InfoRow(account.isDriver ? 'أرباح التوصيل' : 'صافي المبيعات', money(t.earned)),
-            if (account.isDriver) InfoRow('نقدية محصّلة', money(t.collected)),
+            Panel(
+              child: Column(
+                children: [
+                  InfoRow('طلبات', '${t.orders}'),
+                  InfoRow(account.isDriver ? 'أرباح التوصيل' : 'صافي المبيعات', money(t.earned)),
+                  if (account.isDriver) InfoRow('نقدية محصّلة', money(t.collected)),
+                  if (!account.isDriver && t.orders > 0)
+                    InfoRow('متوسط قيمة الطلب', money(t.sales / t.orders)),
+                ],
+              ),
+            ),
+            if (period.days > 1) ...[
+              gap,
+              BarChart(
+                title: account.isDriver ? 'الأرباح يوميًا' : 'المبيعات يوميًا',
+                format: money,
+                bars: [
+                  for (final k in dayKeys(period.days)) (label: shortDay(k), value: days[k]?.earned ?? 0),
+                ],
+              ),
+            ],
+            if (!account.isDriver && t.orders > 0) ...[
+              gap,
+              RankList(
+                title: 'الأكثر مبيعًا',
+                format: money,
+                rows: [
+                  for (final p in ranked(t.products))
+                    (name: p.name, value: p.amount, detail: 'عدد ${p.count}'),
+                ],
+              ),
+              gap,
+              BarChart(
+                title: 'الطلبات حسب ساعة التسليم',
+                bars: hourBars(t.hours),
+                format: (v) => '${v.round()} طلب',
+              ),
+            ],
           ],
-        ),
-      ),
+        );
+      },
     ),
   );
 }

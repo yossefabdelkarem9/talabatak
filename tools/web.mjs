@@ -13,10 +13,10 @@ export const WEB_PAGE = `http://${SITE}:8100`;
 
 const PEOPLE = [
   { port: 8101, host: 'customer', title: 'العميل', email: 'customer@talabatak.test' },
-  { port: 8102, host: 'store', title: 'المتجر: بيتزا الركن', email: 'store2@talabatak.test' },
+  { port: 8102, host: 'store', title: 'المتجر: بيتزا التحرير', email: 'store2@talabatak.test' },
   { port: 8103, host: 'driver', title: 'السائق', email: 'driver@talabatak.test' },
   { port: 8104, host: 'admin', title: 'الأدمن', email: 'admin@talabatak.test' },
-  { port: 8105, host: 'store-b', title: 'متجر تاني: ماركت البيت', email: 'store3@talabatak.test', extra: true },
+  { port: 8105, host: 'store-b', title: 'متجر تاني: هايبر الشريف', email: 'store3@talabatak.test', extra: true },
 ];
 
 const TYPES = {

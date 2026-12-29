@@ -14,12 +14,12 @@ class AccountRepository {
 
   Stream<Account?> watch(String id) => _db.doc('accounts/$id').watch(Account.fromMap);
 
-  /// Totals of the last [days] days, today included.
-  Stream<DayTotals> watchDays(String id, int days) => _db
+  /// The last [days] days by day key, today included. Quiet days are missing.
+  Stream<Map<String, DayTotals>> watchDays(String id, int days) => _db
       .collection('accounts/$id/days')
       .where(FieldPath.documentId, isGreaterThanOrEqualTo: firstDayKey(days))
-      .watch((_, d) => DayTotals.fromMap(d))
-      .map((all) => all.fold(const DayTotals(), (total, day) => total + day));
+      .watch((day, d) => MapEntry(day, DayTotals.fromMap(d)))
+      .map(Map.fromEntries);
 
   Pager<AccountEntry> entries(String id) => Pager(
     _db.collection('accounts/$id/entries').orderBy('createdAt', descending: true),
@@ -33,6 +33,10 @@ class AccountRepository {
       .orderBy('balance')
       .limit(200)
       .watch(Account.fromMap);
+
+  /// Admin: every payment recorded, newest first.
+  Pager<Payment> payments() =>
+      Pager(_db.collection('payments').orderBy('createdAt', descending: true), (_, d) => Payment.fromMap(d));
 
   String newPaymentId() => newId(_db);
 

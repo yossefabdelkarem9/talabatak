@@ -54,6 +54,8 @@ class OrderScreen extends StatelessWidget {
             child: ListView(
               padding: const EdgeInsets.all(16),
               children: [
+                for (final s in order.waitingForCustomer)
+                  Padding(padding: const EdgeInsets.only(bottom: 12), child: _ChangeRequest(order, s)),
                 _Status(order),
                 if (order.isTracked) ...[const SizedBox(height: 12), _LiveMap(order)],
                 if (order.active && order.driverId != null) ...[
@@ -103,6 +105,68 @@ class OrderScreen extends StatelessWidget {
             ),
           );
         },
+      ),
+    );
+  }
+}
+
+/// The store lacks something: the customer accepts the change or leaves it.
+class _ChangeRequest extends StatelessWidget {
+  const _ChangeRequest(this.order, this.store);
+
+  final Order order;
+  final OrderStore store;
+
+  Future<void> _answer(bool accept) =>
+      sl<OrderRepository>().answerChange(order.id, store.id, store.change!.id, accept: accept);
+
+  @override
+  Widget build(BuildContext context) {
+    final change = store.change!;
+    final alone = order.liveStores.length == 1;
+    return Panel(
+      color: AppColors.warningBg,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            '${store.name} يحتاج موافقتك على تعديل',
+            style: AppTypography.titleLarge.copyWith(color: AppColors.warning),
+          ),
+          const SizedBox(height: 8),
+          ChangeRows(change),
+          const Divider(height: 20),
+          InfoRow('أصناف المتجر قبل التعديل', money(store.subtotal)),
+          InfoRow('بعد التعديل', money(change.subtotal), strong: true),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                flex: 2,
+                child: AppButton(label: 'موافق على التعديل', onPressed: () => _answer(true)),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: AppButton(
+                  label: 'رفض',
+                  kind: ButtonKind.danger,
+                  onPressed: () async {
+                    final yes = await confirm(
+                      context,
+                      title: 'رفض التعديل؟',
+                      message: alone
+                          ? 'سيُلغى الطلب بالكامل.'
+                          : 'سيُلغى طلبك من ${store.name} فقط، وتكمل باقي المتاجر.',
+                      action: 'رفض التعديل',
+                      danger: true,
+                    );
+                    if (yes) await _answer(false);
+                  },
+                ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
