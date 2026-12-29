@@ -8,6 +8,7 @@ import { existsSync, rmSync } from 'node:fs';
 import { networkInterfaces } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { WEB_PAGE, serveWeb } from './web.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const functions = join(root, 'functions');
@@ -76,6 +77,20 @@ if (!saved) {
   }
 }
 
+// The web app, when it has been built (flutter build web --release).
+const web = join(root, 'build', 'web');
+let webLine = 'not built (flutter build web --release)';
+if (existsSync(join(web, 'index.html'))) {
+  try {
+    await serveWeb(web);
+    webLine = WEB_PAGE;
+    const opener = { win32: 'start ""', darwin: 'open' }[process.platform] ?? 'xdg-open';
+    if (!process.argv.includes('--no-open')) spawn(`${opener} ${WEB_PAGE}`, { shell: true, stdio: 'ignore' });
+  } catch (error) {
+    webLine = `not started: ${error.message}`;
+  }
+}
+
 const addresses = Object.values(networkInterfaces())
   .flat()
   .filter((a) => a.family === 'IPv4' && !a.internal)
@@ -84,6 +99,7 @@ console.log(`
 ============================================================
   The local server is ready. Keep this window open.
 
+  All roles in one browser page:    ${webLine}
   Address to type in the phone app: ${addresses.join('  or  ') || 'no network found'}
   Data and accounts:                http://localhost:4000
 
