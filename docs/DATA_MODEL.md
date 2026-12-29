@@ -18,8 +18,10 @@
 | `sub_orders/{orderId}_{merchantId}` | جزء المتجر الواحد | المتجر والأدمن | السيرفر |
 | `accounts/{uid}` | `earned, collected, paidIn, paidOut, balance, orders` | صاحبه والأدمن | السيرفر |
 | `accounts/{uid}/entries/{id}` | سطر لكل طلب أو دفعة | صاحبه والأدمن | السيرفر |
-| `accounts/{uid}/days/{يوم}` | إجمالي اليوم | صاحبه والأدمن | السيرفر |
-| `stats/{يوم}` | `orders, sales, deliveryFees, platform` | الأدمن | السيرفر |
+| `accounts/{uid}/days/{يوم}` | إجمالي اليوم، وللمتجر كمان `sales, hours, products` | صاحبه والأدمن | السيرفر |
+| `stats/{يوم}` | `placed, orders, sales, deliveryFees, commission, platform, minutes, failed, failedSales, failedBy, hours, stores, drivers, paidIn, paidOut` | الأدمن | السيرفر |
+| `payments/{id}` | كل دفعة مع سائق أو متجر | الأدمن | السيرفر |
+| `problems/{orderId}_{uid}` | بلاغ متجر أو سائق | الأدمن | السيرفر |
 | `config/app` | الإعدادات العامة (تحت) | أي مستخدم داخل | السيرفر |
 | `search/index` | أسماء كل المتاجر والأصناف | أي مستخدم داخل | السيرفر |
 | `audit_logs/{id}` | مين من الإدارة عمل إيه وإمتى | الأدمن | السيرفر |
@@ -56,6 +58,8 @@
 | `maxActiveOrdersPerCustomer` | 3 | أقصى طلبات جارية للعميل |
 | `acceptingOrders`، `closedMessage` | `true` | إيقاف استقبال الطلبات، ورسالته |
 | `supportPhone` | فاضي | رقم خدمة العملاء |
+| `serviceLatitude`، `serviceLongitude` | وسط طما | مركز منطقة التوصيل |
+| `serviceRadiusKm` | 15 | نطاق التوصيل (0 = بلا حد) |
 | `minBuild` | 0 | أقل نسخة مسموحة من التطبيق |
 
 ## Realtime Database: موقع السائق
@@ -98,6 +102,18 @@ received ──قبول──▶ preparing ──جاهز──▶ ready ──�
 | `cancelled` | العميل أو الأدمن ألغى |
 
 الطلب يتعرض على السائقين (`openToDrivers`) لما **كل** المتاجر ترد وواحد على الأقل يقبل.
+
+### تعديل ينتظر رد العميل
+
+بيتحفظ في `orders.changes.{storeId}` ونسخة في `sub_orders.change`:
+
+```json
+{ "id": "…", "subtotal": 38, "note": "", "createdAt": "…",
+  "changes": [{ "action": "replace", "name": "أرز الضحى", "was": 1, "quantity": 1, "item": { "…": "…" } }],
+  "items": ["الأصناف بعد التعديل"] }
+```
+
+الطلب نفسه مابيتغيرش إلا بعد الموافقة. الموافقة بتتطبق على نفس `id`، فلو المتجر غيّر اقتراحه، رد العميل القديم مابيمشيش على الجديد.
 
 ## الحسابات المالية
 

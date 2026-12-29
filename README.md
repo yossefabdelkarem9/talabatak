@@ -22,7 +22,7 @@
 |---|---|
 | عميل | `customer@talabatak.test`، `customer2@talabatak.test` |
 | سائق | `driver@talabatak.test`، `driver2@talabatak.test` |
-| متجر | `store1@talabatak.test` لحد `store4@talabatak.test` |
+| متجر | `store1@talabatak.test` لحد `store138@talabatak.test` ([مين كل متجر](docs/TAMA_STORES.md)) |
 | أدمن | `admin@talabatak.test` |
 
 ## التوثيق

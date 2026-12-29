@@ -6,8 +6,9 @@
 
 | الدالة | المدخلات | الشروط |
 |---|---|---|
-| `createOrder` | `orderId, addressId, items[], expectedTotal, note` | التطبيق بيستقبل طلبات، المتاجر معتمدة ومفتوحة، الأصناف والاختيارات متاحة، الحد الأدنى متحقق، الإجمالي مطابق، الموبايل مسجل، وعدد الطلبات الجارية تحت الحد |
+| `createOrder` | `orderId, addressId, items[], expectedTotal, note, ifMissing: ask / remove` | التطبيق بيستقبل طلبات، المتاجر معتمدة ومفتوحة، الأصناف والاختيارات متاحة، الحد الأدنى متحقق، الإجمالي مطابق، الموبايل مسجل، العنوان جوه نطاق التوصيل، وعدد الطلبات الجارية تحت الحد |
 | `cancelOrder` | `orderId` | الطلب بتاعه، ومفيش متجر بدأ |
+| `answerChange` | `orderId, merchantId, changeId, accept` | الطلب بتاعه، والتعديل ده لسه هو المعروض. الرفض بيلغي جزء المتجر |
 | `rateOrder` | `orderId, stores{id: 1-5}, driver, comment` | اتسلّم، ولم يتقيّم قبل كده |
 | `deleteMyAccount` | — | حساب عميل من غير طلب جاري |
 
@@ -15,7 +16,11 @@
 
 | الدالة | المدخلات | الشروط |
 |---|---|---|
-| `merchantOrderAction` | `orderId, action: accept / ready / reject, reason` | المتجر جزء من الطلب، والخطوة بترتيبها. السبب إجباري مع الاعتذار |
+| `merchantOrderAction` | `orderId, action: accept / ready / reject, reason, minutes` | المتجر جزء من الطلب، والخطوة بترتيبها. السبب إجباري مع الاعتذار، ومفيش تعديل مستني رد |
+| `proposeChange` | `orderId, changeId, changes[], note, soldOut` | قبل ما يجهز. كل تغيير: `index` و`action: remove / quantity / replace`. السيرفر بيحسب الأسعار من المنيو. مايشيلش كل الأصناف |
+| `withdrawChange` | `orderId` | فيه تعديل مستني رد |
+| `merchantDelay` | `orderId, minutes` | الطلب بيتجهز |
+| `reportProblem` | `orderId, text` | متجر أو سائق في الطلب |
 
 ## السائق
 
@@ -36,6 +41,7 @@
 | `adminUpdateStaff` | `uid, name, phone, password, categoryIds` | حساب عمل. تغيير كلمة المرور بيخرّجه من كل الأجهزة |
 | `adminSetBlocked` | `uid, blocked` | مش حسابه هو، والسائق مش معاه طلب |
 | `adminSaveConfig` | أي حقل من الإعدادات | كل رقم ليه حد أقصى |
+| `adminResolveProblem` | `problemId` | البلاغ مفتوح |
 | `adminRecordPayment` | `accountId, paymentId, direction: in / out, amount, note` | الحساب موجود. نفس `paymentId` يتسجل مرة واحدة |
 
 كل إجراء للأدمن بيتسجل في `audit_logs`.
@@ -55,6 +61,9 @@
 |---|---|
 | طلب جديد، إلغاء | المتاجر |
 | قبول، جاهز، اعتذار | العميل (والسائق في الجاهز والاعتذار) |
+| تعديل مقترح | العميل |
+| رد العميل على التعديل | المتجر |
+| بلاغ عن مشكلة | الأدمن |
 | الطلب بقى متاح | لحد 100 سائق متاح |
 | سائق قبل، في الطريق، وصل، تم التسليم | العميل |
 | إسناد أو سحب من الأدمن | السائق |
