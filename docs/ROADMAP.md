@@ -25,6 +25,7 @@ flutterfire configure --project=talabatk-v3x
 
 > ملف `ios/Runner/GoogleService-Info.plist` الحالي قديم وبيشاور على مشروع تاني (`talabatk-f69de`). مش مستخدم في البناء، والأمر ده هيستبدله بالصح.
 
+- [ ] **ترقية السيرفر من Node.js 22 لـ24** في `functions/package.json` وإعادة اختباراته. [دعم 22 بينتهي 30 أبريل 2027](https://docs.cloud.google.com/functions/docs/runtime-support)، وتحديث الدوال عليه بيتمنع من 31 أكتوبر 2027.
 - [ ] رفع السيرفر والقواعد:
 
 ```bash
@@ -50,11 +51,13 @@ npx firebase-tools@14 deploy --project talabatk-v3x --only firestore,database,st
 - [ ] **App Check**: إضافته للتطبيق (Play Integrity وApp Attest)، وبعد التأكد تشغيل `ENFORCE_APP_CHECK=true`.
 - [ ] **مفتاح توقيع** أندرويد مع نسختين احتياطي برّه المشروع. ضياعه مشكلة كبيرة. الطريقة في [DEVELOPMENT](DEVELOPMENT.md#5-بناء-أندرويد).
 - [ ] **سياسة الخصوصية والشروط**: النصوص اللي في التطبيق **مسودة** مني. يراجعها محامي، وتتنشر على رابط عام لأن المتاجر بتطلبه.
+- [ ] **قانون حماية البيانات 151 لسنة 2020**: مهلة التوفيق خلصت حوالي 1 نوفمبر 2026. اسأل المحامي عن الترخيص، وعن تخزين البيانات بره مصر.
 - [ ] رابط ويب لطلب حذف الحساب (Google بيطلبه جنب الحذف من التطبيق).
 - [ ] إقرار الموقع في الخلفية (foreground service) على Google Play مع فيديو قصير للسائق.
 - [ ] نموذج Data Safety وPrivacy Labels: الاسم، الموبايل، البريد، الموقع، الصور، سجل الطلبات، وبيانات الأعطال.
-- [ ] iOS: بناء وتشغيل على Mac. الأذونات ونصوصها موجودة، لكن **البناء ماتجربش**.
+- [ ] iOS: بناء وتشغيل على Mac. الأذونات ونصوصها موجودة، لكن **البناء ماتجربش**. آبل بتطلب [Xcode 26 وiOS 26 SDK أو أحدث](https://developer.apple.com/news/upcoming-requirements/).
 - [ ] صور المتجر، الوصف، وحساب تجريبي لكل دور لفريق المراجعة.
+- [x] أندرويد 16 (API 36): [مطلوب من 31 أغسطس 2026](https://developer.android.com/google/play/requirements/target-sdk)، والمشروع مظبوط عليه من إعدادات Flutter.
 - [ ] تشغيل كل الاختبارات في [DEVELOPMENT](DEVELOPMENT.md#6-الاختبارات).
 
 ## المرحلة 4: الإطلاق
